@@ -1,0 +1,46 @@
+[project]
+name = "pawatch"
+version = "0.1.0"
+description = "Prior authorization code lists of US health plans, read from their documents and tracked over time."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Faizan Reza" }]
+dependencies = [
+    "pdfplumber>=0.11",
+    "openpyxl>=3.1",
+    "httpx>=0.27",
+    "pyyaml>=6.0",
+    "sqlalchemy>=2.0",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "jinja2>=3.1",
+    "itsdangerous>=2.2",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "reportlab>=4.2", "types-PyYAML"]
+
+[project.scripts]
+pawatch = "pawatch.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
