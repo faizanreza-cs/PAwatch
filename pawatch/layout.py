@@ -36,7 +36,7 @@ _ROLES: list[tuple[str, str]] = [
         r"|supplies))*|procedure name(/description)?|(service |drug |program )?"
         r"categor(y|ies)|service types?|types? of service|description of (the )?"
         r"services?|service descriptions?|benefits?|programs?|medical services?|"
-        r"drug name|medications?( name)?|drugs?",
+        r"((brand|generic) )?(drug|medication)s?( names?)?",
     ),
     (
         "notes",
@@ -188,6 +188,9 @@ def header(lines: list[Line], i: int, width: float,
     if sum(c.role == "codes" for c in cols) != 1 or not any(
             c.role in ("category", "notes", "description") for c in cols):  # fmt: skip
         return None
+    named = [col for col in cols if col.role == "category"]
+    for col in named[1:]:  # "Brand medication name | Generic medication name": the first names it
+        col.role = "notes"
     if not any(col.role == "category" for col in cols):
         for col in cols:
             if col.role == "description":  # "Code | Description | PA required": one per row

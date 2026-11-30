@@ -1,0 +1,41 @@
+# Public prior authorization lists: three national payers, to try PAwatch on.
+#
+# Each entry is one list (one payer, one line of business). Either
+#   page:  a public page and a pattern ``match`` its links' address or text must match; the
+#          newest ``max`` matching links are its versions (payers post next quarter's list ahead
+#          of its effective date and keep the old ones), or
+#   url:   one file's address.
+# ``pawatch sync`` downloads them politely (robots.txt, one request per second per host, a
+# User-Agent that names the project) and keeps every version by content.
+#
+# Collected November 2026. Payers rename files; a link that stops matching is reported.
+
+- list_id: uhc-ma
+  payer: UnitedHealthcare
+  product: Medicare Advantage
+  title: Medicare Advantage and Dual Complete prior authorization requirements
+  page: https://www.uhcprovider.com/en/prior-auth-advance-notification/adv-notification-plan-reqs.html
+  match: Med-Adv-Dual-Eff
+  max: 3
+
+- list_id: humana-ma
+  payer: Humana
+  product: Medicare Advantage
+  title: Medicare Advantage and D-SNP prior authorization and notification list
+  page: https://provider.humana.com/coverage-claims/prior-authorizations/prior-authorization-lists
+  match: "Medicare and DSNP Prior Authorization and Notification List"
+  max: 2
+
+- list_id: humana-ma-drugs
+  payer: Humana
+  product: Medicare Advantage
+  title: Medicare Advantage and D-SNP medication prior authorization list (drugs billed with HCPCS codes)
+  page: https://provider.humana.com/coverage-claims/prior-authorizations/prior-authorization-lists
+  match: '/(July )?20\d\d Medicare Prior Authorization List'
+  max: 2
+
+- list_id: aetna-precert
+  payer: Aetna
+  product: Commercial and Medicare
+  title: Participating provider precertification list
+  url: https://www.aetna.com/content/dam/aetna/pdfs/aetnacom/healthcare-professionals/2026_Precert_List.pdf

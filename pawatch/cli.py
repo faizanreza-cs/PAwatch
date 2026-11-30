@@ -1,4 +1,5 @@
-"""Command line: ``pawatch extract | inspect | audit | changes | corpus | evaluate``."""
+"""Command line: ``pawatch sync | build | extract | inspect | audit | changes | corpus |
+evaluate``."""
 
 from __future__ import annotations
 
@@ -35,6 +36,13 @@ def main(argv: list[str] | None = None) -> int:
     ch.add_argument("new")
     ch.add_argument("--today", help="YYYY-MM-DD (default: today), for upcoming changes")
     ch.add_argument("--out", help="write the changes to this CSV file")
+    sy = sub.add_parser("sync", help="download new versions of the listed PA lists, then build")
+    sy.add_argument("--sources", default="sources/example.yaml")
+    sy.add_argument("--archive", default="data/archive")
+    sy.add_argument("--only", nargs="*", help="list_ids to sync")
+    bd = sub.add_parser("build", help="extract new versions into the database, find changes")
+    bd.add_argument("--sources", default="sources/example.yaml")
+    bd.add_argument("--archive", default="data/archive")
     c = sub.add_parser("corpus", help="generate the synthetic lists and their answer key")
     c.add_argument("--out", default="data/synthetic")
     c.add_argument("--seed", type=int, default=7)
@@ -90,6 +98,17 @@ def main(argv: list[str] | None = None) -> int:
                 w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["code"])
                 w.writeheader()
                 w.writerows(rows)
+        return 0
+    if args.cmd in ("sync", "build"):
+        from pawatch.pipeline import build
+
+        if args.cmd == "sync":
+            from pawatch.fetch import fetch
+
+            for r in fetch(Path(args.sources), Path(args.archive), args.only):
+                print(f"  {r.list_id:<18} {r.status:<13} {r.effective_hint or '':<10} "
+                      f"{(r.label or r.url)[:70]} {r.detail}")  # fmt: skip
+        print(json.dumps(build(Path(args.sources), Path(args.archive)), indent=1))
         return 0
     if args.cmd == "corpus":
         from pawatch.synth import corpus
