@@ -122,25 +122,94 @@ def lines_of(words: list[Word]) -> list[Line]:
 
 
 def load(path: str | Path) -> list[Page]:
-    """All pages of a PDF, or of a spreadsheet (Excel or CSV) read as pages of rows."""
+    """All pages of a PDF, or of a spreadsheet (Excel or CSV) read as pages of rows.
+
+    Word positions come from PDFium, the engine that draws the page: some fonts' metrics put
+    pdfminer's character boxes off where the text is drawn (by 19 points in UnitedHealthcare's
+    commercial list), which would move a code into the row below. The rules come from
+    pdfplumber's drawing objects, which are where they're drawn."""
     from pawatch import sheet
 
     if sheet.is_sheet(path):
         return sheet.load(path)
     pages = []
+    texts = _pdfium_words(path)
     with pdfplumber.open(str(path)) as pdf:
         for n, pg in enumerate(pdf.pages, 1):
-            if len(pg.chars) < MIN_CHARS:
+            words = texts[n - 1] if n - 1 < len(texts) else []
+            if sum(len(w.text) for w in words) < MIN_CHARS:
                 pages.append(Page(n, float(pg.width), float(pg.height), [], scanned=True))
                 continue
-            raw = pg.extract_words(x_tolerance=1.5, y_tolerance=2.5)
-            words = [Word(w["text"], w["x0"], w["x1"], w["top"], w["bottom"]) for w in raw]
-            lines = lines_of(words)
             edges = [(float(e["top"]), float(e["x0"]), float(e["x1"]))
                      for e in pg.horizontal_edges if e["x1"] - e["x0"] >= 20]  # fmt: skip
-            pages.append(Page(n, float(pg.width), float(pg.height), lines,
+            pages.append(Page(n, float(pg.width), float(pg.height), lines_of(words),
                               rules=rules(edges, words), edges=edges))  # fmt: skip
     return pages
+
+
+_HYPHENS = {"\x02": "-"}  # PDFium reports a hyphen that ends a line as U+0002
+_SPACES = {" ", "\t", "\r", "\n", "\u00a0", "\u2002", "\u2003", "\u2009", "\ufffe", "\x00"}
+
+
+def _pdfium_words(path: str | Path) -> list[list[Word]]:
+    """Words of every page from PDFium: characters joined until a space, a gap wider than a
+    third of the text's height, or a new baseline.
+
+    Across, a character spans its advance (PDFium's loose box), so narrow glyphs ("1") leave no
+    gaps inside a word. Up and down, a word sits on its baseline, as tall as its tallest drawn
+    glyph implies (a cap or digit is about 0.7 of the font size): a PDF may set a font size of
+    1 and scale it, and a font's own ascent may be wrong."""
+    import ctypes
+
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as raw
+
+    out: list[list[Word]] = []
+    doc = pdfium.PdfDocument(str(path))
+    try:
+        for page in doc:
+            left, _, _, top = page.get_cropbox()
+            tp = page.get_textpage()
+            words: list[Word] = []
+            cur: list[tuple[str, float, float, float, float]] = []  # char, x0, x1, base, height
+            x, y = ctypes.c_double(), ctypes.c_double()
+            for i in range(tp.count_chars()):
+                ch = chr(raw.FPDFText_GetUnicode(tp.raw, i) or 32)
+                ch = _HYPHENS.get(ch, ch)
+                if raw.FPDFText_IsGenerated(tp.raw, i) == 1 or ch in _SPACES:
+                    _flush(cur, words)
+                    continue
+                raw.FPDFText_GetCharOrigin(tp.raw, i, ctypes.byref(x), ctypes.byref(y))
+                ll, _, lr, _ = tp.get_charbox(i, loose=True)
+                _, tb, _, tt = tp.get_charbox(i, loose=False)
+                box = (ch, ll - left, lr - left, top - y.value, max(tt - tb, 0.0))
+                if cur:
+                    em = _em(cur)
+                    prev = cur[-1]
+                    new_line = abs(box[3] - prev[3]) > 0.3 * em
+                    if new_line or box[1] - prev[2] > 0.35 * em or box[1] < prev[1] - 1:
+                        _flush(cur, words)
+                cur.append(box)
+            _flush(cur, words)
+            tp.close()
+            page.close()
+            out.append(words)
+    finally:
+        doc.close()
+    return out
+
+
+def _em(cur: list[tuple[str, float, float, float, float]]) -> float:
+    """The font size a word's glyphs imply: its tallest glyph is about 0.7 of it."""
+    return max(max(c[4] for c in cur) / 0.7, 4.0)
+
+
+def _flush(cur: list[tuple[str, float, float, float, float]], words: list[Word]) -> None:
+    if cur:
+        em, base = _em(cur), max(c[3] for c in cur)
+        words.append(Word("".join(c[0] for c in cur), min(c[1] for c in cur),
+                          max(c[2] for c in cur), base - 0.75 * em, base + 0.25 * em))  # fmt: skip
+        cur.clear()
 
 
 def rules(edges: list[tuple[float, float, float]], words: list[Word]) -> list[float]:

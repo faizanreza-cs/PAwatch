@@ -217,3 +217,136 @@ def test_a_rows_vendor_and_statement_reach_its_codes_on_the_next_page():
     rows = parse([first, second])
     assert [r.code for r in rows][-2:] == ["72132", "72133"]
     assert {(r.requirement, r.vendor) for r in rows} == {("notification", "Cohere")}
+
+
+def test_a_statement_over_several_lines_is_about_the_codes_below_it():
+    # UnitedHealthcare's arthroscopy row: prior authorization for the first codes, site of
+    # service review too for the rest; the rule under the row isn't a subgroup's
+    st = "Prior authorization is required for all states. In addition, site of service"
+    pg = page(
+        [
+            *three_column_header(),
+            (
+                110,
+                [
+                    (CAT, "Arthroscopy"),
+                    (NOTES, "Prior authorization required."),
+                    (CODES, "Prior authorization is required for all states."),
+                ],
+            ),
+            (123, [(CODES, "29826 29863 29871")]),
+            (138, [(CODES, st)]),
+            (150, [(CODES, "will be reviewed as part of the prior authorization process for")]),
+            (162, [(CODES, "the following codes except in Alaska, Guam, Illinois, Utah.")]),
+            (176, [(CODES, "29806 29807 29819 29820")]),
+            (189, [(CODES, "29883 29884")]),
+            (
+                214,
+                [
+                    (CAT, "Injectable medications"),
+                    (CODES, "Unclassified and temporary codes"),
+                ],
+            ),
+            (227, [(CODES, "C9399 J3490")]),
+            (241, [(CODES, "Prior authorization/notification is required for these codes.")]),
+        ],
+        rules=[106, 210, 254],
+    )
+    pg.edges = [(106.0, 30.0, 600.0), (210.0, 30.0, 600.0), (199.0, 220.0, 600.0)]
+    got = {r.code: r.requirement for r in parse([pg])}
+    assert got == {
+        **dict.fromkeys(["29826", "29863", "29871"], "prior_auth"),
+        **dict.fromkeys(["29806", "29807", "29819", "29820", "29883", "29884"], "site_of_service"),
+        **dict.fromkeys(["C9399", "J3490"], "prior_auth"),
+    }
+
+
+def test_codes_left_of_a_centred_codes_title():
+    # UnitedHealthcare's exchange list centres "CPT® or HCPCS codes and/or" over codes that start
+    # further left, under the notes title's right; a cross-reference isn't a site-of-service rule
+    # and the number on the member's ID card hides no codes
+    head = [
+        (89, [(49, "Procedures and"), (142, "Additional"), (308, "CPT® or HCPCS codes and/or")]),
+        (103, [(66, "services"), (139, "information"), (290, "How to obtain prior authorization")]),
+    ]
+    pg = page(
+        [
+            *head,
+            (126, [(38, "Pain management"), (133, "Prior"), (206, "62320 62322 62324 62325")]),
+            (138, [(133, "authorization"), (206, "62326 62327 62350 62351")]),
+            (150, [(133, "required"), (206, "Arizona Pain Management Program*")]),
+            (162, [(206, "64491 64492 64494 64495")]),
+            (176, [(206, "*For codes 64491, 64492, 64494 & 64495 site of service")]),
+            (188, [(206, "will be reviewed in Arizona.")]),
+            (212, [(206, "For all other members see the Site of Service section.")]),
+            (240, [(38, "Ventricular assist"), (201, "Please call the notification number on")]),
+            (252, [(38, "devices"), (201, "the member's health plan ID card.")]),
+            (264, [(133, "Prior authorization"), (206, "33927 33928 33929 33975")]),
+        ],
+        rules=[118, 230, 290],
+    )
+    got = {r.code: (r.category, r.requirement) for r in parse([pg]) if not r.reasons}
+    pain = (62320, 62322, 62324, 62325, 62326, 62327, 62350, 62351, 64491, 64492, 64494, 64495)
+    vad = (33927, 33928, 33929, 33975)
+    assert got == {
+        **{str(c): ("Pain management", "prior_auth") for c in pain},
+        **{str(c): ("Ventricular assist devices", "prior_auth") for c in vad},
+    }
+
+
+def test_a_row_goes_on_with_its_statements_and_footnotes_on_the_next_page():
+    # "Radiology (cont.)": the statement that ends a page heads the codes on the next; footnotes
+    # there are about the codes printed with their mark on the page before
+    first = page(
+        [
+            *three_column_header(),
+            (
+                110,
+                [
+                    (CAT, "Radiology"),
+                    (NOTES, "Prior authorization required."),
+                    (CODES, "Prior authorization is required for all states."),
+                ],
+            ),
+            (123, [(CODES, "70450 70460 64561* 64590**")]),
+            (
+                140,
+                [(CODES, "Prior authorization is required for all states. In addition, site of")],
+            ),
+            (
+                152,
+                [(CODES, "service will be reviewed for the following codes except in Illinois.")],
+            ),
+        ],
+        rules=[103, 700],
+    )
+    second = page(
+        [
+            *three_column_header(),
+            (110, [(CAT, "Radiology (cont.)"), (CODES, "70551 70552")]),
+            (123, [(CODES, "*Site of service review applies")]),
+            (135, [(CODES, "**Only in Florida.")]),
+            (
+                160,
+                [
+                    (CAT, "Sleep studies"),
+                    (NOTES, "Prior authorization required."),
+                    (CODES, "95800 95801"),
+                ],
+            ),
+        ],
+        number=2,
+        rules=[103, 156, 700],
+    )
+    rows = {r.code: r for r in parse([first, second])}
+    assert {c: (r.category, r.requirement) for c, r in rows.items()} == {
+        "70450": ("Radiology", "prior_auth"),
+        "70460": ("Radiology", "prior_auth"),
+        "64561": ("Radiology", "site_of_service"),
+        "64590": ("Radiology", "prior_auth"),
+        "70551": ("Radiology", "site_of_service"),
+        "70552": ("Radiology", "site_of_service"),
+        "95800": ("Sleep studies", "prior_auth"),
+        "95801": ("Sleep studies", "prior_auth"),
+    }
+    assert rows["64590"].note.startswith("Only in Florida.")

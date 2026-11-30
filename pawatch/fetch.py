@@ -36,6 +36,7 @@ USER_AGENT = "pawatch/0.1 (+https://github.com/faizanreza-cs/PAwatch)"
 MAX_BYTES = 40 * 1024 * 1024
 _LINK = re.compile(r"<a\b[^>]*?href\s*=\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", re.I | re.S)
 _TAGS = re.compile(r"<[^>]+>")
+_MONTH_YEAR = re.compile(r"(?<!\d)(?<!\d[-_.])(\d{1,2})[-_.](20\d\d)(?!\d)")
 _LABEL_DATE = re.compile(r"((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? "
                          r"\d{1,2},? \d{4})", re.I)  # fmt: skip
 
@@ -131,7 +132,15 @@ def hint(url: str, label: str) -> str | None:
     Advantage...", "Med-Adv-Dual-Eff-10-1-26.pdf")."""
     if m := _LABEL_DATE.search(label):
         return to_date(m.group(1))
-    return file_date(unquote(urlparse(url).path.rsplit("/", 1)[-1]))
+    name = unquote(urlparse(url).path.rsplit("/", 1)[-1])
+    if found := file_date(name):
+        return found
+    # a month and year only ("UHC-Commercial-PA-Requirements-11-2026.pdf"): its first day
+    if m := _MONTH_YEAR.search(name):
+        mo, y = int(m.group(1)), int(m.group(2))
+        if 1 <= mo <= 12:
+            return f"{y}-{mo:02d}-01"
+    return None
 
 
 def read_ledger(folder: Path) -> list[dict[str, Any]]:

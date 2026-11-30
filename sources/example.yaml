@@ -19,6 +19,24 @@
   match: Med-Adv-Dual-Eff
   max: 3
 
+- list_id: uhc-commercial
+  payer: UnitedHealthcare
+  product: Commercial
+  name: Commercial services
+  title: Commercial advance notification and prior authorization requirements
+  page: https://www.uhcprovider.com/en/prior-auth-advance-notification/adv-notification-plan-reqs.html
+  match: UHC-Commercial-(Advance-Notification-)?PA-Requirements
+  max: 3
+
+- list_id: uhc-exchange
+  payer: UnitedHealthcare
+  product: Individual and Family (Exchange)
+  name: Exchange services
+  title: Individual and Family Plans (Exchange) advance notification and prior authorization requirements
+  page: https://www.uhcprovider.com/en/prior-auth-advance-notification/adv-notification-plan-reqs.html
+  match: UHC-Exchange-Plans-Advance-Notification-PA-Eff
+  max: 3
+
 - list_id: humana-ma
   payer: Humana
   product: Medicare Advantage

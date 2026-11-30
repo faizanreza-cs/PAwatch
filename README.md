@@ -21,45 +21,55 @@ before it takes effect.
 
 ## What it found
 
-From the lists three national payers published by 30 November 2026 (9 versions, 4 lists):
+From the lists three national payers published by 30 November 2026 (13 versions, 6 lists):
 
 | List | Versions read | Codes in the latest | Changes found |
 |---|---|---|---|
-| UnitedHealthcare Medicare Advantage | effective 1 Aug, 1 Sep, 1 Oct 2026 | 757 | 11 added and 69 removed |
+| UnitedHealthcare Medicare Advantage | effective 1 Aug, 1 Sep, 1 Oct 2026 | 766 | 11 added and 69 removed |
+| UnitedHealthcare commercial | 1 Sep, 1 Nov 2026 | 1,823 | 18 added and 790 removed (511 of them the outpatient-hospital site-of-service list); 6 moved between prior authorization and site-of-service review |
+| UnitedHealthcare Individual & Family (exchange) | 1 Sep, 1 Oct, 1 Nov 2026 | 2,516 | 25 added and 816 removed (536 of them the outpatient-hospital site-of-service list) |
 | Humana Medicare Advantage, services | 1 Jul 2026, **1 Jan 2027** | 2,652 | **28 added from 1 January 2027** (peripheral revascularization, emerging technology, BiPAP, a genetic test) |
 | Humana Medicare Advantage, drugs | 1 Jul 2026, **1 Jan 2027** | 414 | 29 removed from 1 January 2027 |
 | Aetna, commercial and Medicare | updated 1 Dec 2026 | 585 | (one version so far) |
 
 - **Accuracy, checked by eye:** 60 rows drawn at random from each list's latest version were
-  checked against their page. All 240 have the right code, service and requirement (prior
-  authorization or notification). Humana's notes on its subgroups are attributed to their own
-  codes ("Augmentative and alternative communication devices – Notification Required"
-  applies to those devices, not to the rest of the DME row). In 4 rows of Humana's drug list the
-  drug name picks up a word from the row below.
-- **Changes, checked twice:** every one of the 137 changes is confirmed by a second test,
-  independent of how the tables were read: an added code appears nowhere in the earlier
-  version's text, and a removed one nowhere in the later one's. Humana marks new requirements
-  with "\*"; every code PAwatch finds added to its 2027 list carries that mark.
-- **Speed:** a run that finds nothing new rebuilds everything from the database in half a
-  second; reading a new 40-page list takes about 3 seconds.
+  checked against their page. All 360 have the right code, service and requirement (prior
+  authorization, notification or site-of-service review). Notes reach the codes they are about:
+  Humana's "Augmentative and alternative communication devices – Notification Required" applies
+  to those devices, not to the rest of the DME row, and UnitedHealthcare's "\*SOS applies" to the
+  codes printed with "\*", even when the note is on the next page. In 4 rows of Humana's drug
+  list the drug name picks up a word from the row below.
+- **Changes, checked twice:** each of the 1,786 codes added or removed is confirmed by a second
+  test, independent of how the tables were read: an added code appears nowhere in the earlier
+  version's text, and a removed one nowhere in the later one's. The other 10 changes (a code that
+  moved to another group of its row, or is newly listed under a second service) were checked by
+  eye in both versions. Humana marks new requirements with "\*"; every code PAwatch finds added
+  to its 2027 list carries that mark.
+- **Speed:** a run that finds nothing new rebuilds everything from the database in under a
+  second; reading a new 30 to 40-page list takes 3 to 7 seconds.
 
 ## How a list becomes rows
 
-1. **Read the page.** Every word comes from the PDF's text layer with its position (a workbook
-   is read row by row the same way).
+1. **Read the page.** Every word comes from the PDF's text layer, where PDFium draws it (a
+   workbook is read row by row the same way).
 2. **Find the table.** A header that names a codes column ("CPT codes", "Codes", "Billing
    codes", "CPT® or HCPCS codes and/or how to obtain prior authorization") beside a service
    column sets the columns, even over three lines. A code is only read from the codes column,
    so the numbers around it (delegated group IDs, employer plan numbers, phone numbers, ZIP
-   codes, ICD-10 exceptions) are never taken for codes.
+   codes, ICD-10 exceptions) are never taken for codes. A codes title centred over codes that
+   start further left moves the column to where they start.
 3. **Find the rows.** In a ruled table, a row is the space between two rules that holds a
    service name; rules across the notes and codes columns separate a service's subgroups.
-   Otherwise, a numbered item, or a service name level with its codes after a gap. A page
-   without a header carries the last one's columns when its codes line up under them.
+   Otherwise, a numbered item, or a service name level with its codes after a gap. Text between
+   codes ("Arizona Pain Management Program") starts a new group. A page without a header carries
+   the last one's columns when its codes line up under them.
 4. **Read what each code needs.** Prior authorization, notification only, or site-of-service
    review; the vendor that manages it (eviCore, Carelon, Cohere, Evolent…); "not required for
-   the following codes"; a date on the row ("effective February 1, 2027"). What a row says once
-   (its vendor, the requirement on its first line) reaches its codes on later pages.
+   the following codes"; a date on the row ("effective February 1, 2027"). A statement heads the
+   codes below it ("In addition, site of service will be reviewed ... for the following codes"),
+   on the next page too when it ends a page. A footnote applies to the codes printed with its
+   mark. What a row says once (its vendor, the requirement on its first line) reaches its codes
+   on later pages, under "(cont.)".
 5. **Score.** Each row starts at 1.0 and loses confidence for named reasons (a code inside a
    sentence, a row with no service name, a code listed as both required and not); rows under
    0.75 wait for review.
@@ -100,7 +110,7 @@ make eval                                         # the synthetic corpus and its
 
 ## Tests
 
-**33 offline tests:** codes and ranges, tables built by hand from the real layouts and their
+**36 offline tests:** codes and ranges, tables built by hand from the real layouts and their
 traps, effective dates, scoring, change detection, the downloader against a fake payer site,
 the build into a database, and the web app end to end (sign-in links that work once, forms
 that need their token, plan limits, API keys, the Stripe webhook's signature and replays,
