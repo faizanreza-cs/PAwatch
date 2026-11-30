@@ -21,7 +21,7 @@ before it takes effect.
 
 ## What it found
 
-From the lists five national payers published by 30 November 2026 (17 versions of 9 lists):
+From the lists six payers published by 30 November 2026 (24 versions of 11 lists):
 
 | List | Versions read | Codes in the latest | Changes found |
 |---|---|---|---|
@@ -34,25 +34,37 @@ From the lists five national payers published by 30 November 2026 (17 versions o
 | Aetna, commercial and Medicare | updated 1 Dec 2026 | 585 | (one version so far) |
 | Wellcare (Centene) Medicare Advantage, Texas | as of 31 Dec 2025 (annual CMS list) | 12,055 | (one version so far) |
 | Ambetter (Centene) Marketplace, Texas | as of 31 Dec 2025 (annual CMS list) | 3,897 | (one version so far) |
+| Blue Cross and Blue Shield of Texas (HCSC) Medicare Advantage | 1 Jan, 1 Apr, 1 Jul, 1 Aug, 1 Oct, **21 Dec 2026** | 1,601 | 1,528 added and 975 removed over the year (1,001 added on 1 Aug); **187 to be added and 438 removed on 21 Dec 2026**; 4 no longer marked as eviCore's from 1 Oct |
+| Blue Cross and Blue Shield of Texas (HCSC) commercial (fully insured and certain ASO) | effective 1 Jan 2026, updated Oct 2026 | 604 (609 from 1 Jan 2027) | 38 added and 2 removed on 1 Apr, 1 Jul and 1 Oct 2026, the dates in its Updates column; **5 to be added on 1 Jan 2027** |
 
 - **Accuracy, checked by eye:** 60 rows drawn at random from each list's latest version were
-  checked against their page. All 540 have the right code, service and requirement (prior
-  authorization, notification or site-of-service review); Cigna's also have the right dates and
-  plan marks. Notes reach the codes they are about:
+  checked against their page. All 660 have the right code, service and requirement (prior
+  authorization, notification or site-of-service review); Cigna's and Blue Cross's also have the
+  right dates, and Cigna's the right plan marks. Notes reach the codes they are about:
   Humana's "Augmentative and alternative communication devices – Notification Required" applies
   to those devices, not to the rest of the DME row, and UnitedHealthcare's "\*SOS applies" to the
   codes printed with "\*", even when the note is on the next page. In 4 rows of Humana's drug
   list the drug name picks up a word from the row below.
-- **Changes, checked twice:** each of the 1,946 codes added or removed is confirmed by a second
-  test, independent of how the tables were read: an added code appears nowhere in the earlier
-  version's text, and a removed one nowhere in the later one's, unless the list prints a date
-  that says why (Cigna dates every row). Cigna's 6 past removals all appear in its own list of
-  removed codes, with the dates shown. The other 13 changes (a code that moved to another group
-  of its row, is newly listed under a second service, or newly marked for a vendor) were checked
-  by eye in both versions. Humana marks new requirements with "\*"; every code PAwatch finds added
-  to its 2027 list carries that mark.
+- **Changes, checked twice:** of the 4,494 codes added or removed, 4,491 are confirmed by a
+  second test, independent of how the tables were read: an added code appears nowhere in the
+  earlier version's text, and a removed one nowhere in the later one's, unless the list prints a
+  date that says why (Cigna and Blue Cross date their rows). The other 3 wait for review (the
+  code is still mentioned in the later list, or its earlier row was in review). Cigna's 6 past
+  removals all appear in its own list of removed codes, with the dates shown. The other 17
+  changes (a code that moved to another group of its row, is newly listed under a second
+  service, or newly or no longer marked for a vendor) were checked by eye in both versions.
+  Humana marks new requirements with "\*"; every code PAwatch finds added to its 2027 list
+  carries that mark.
+- **Against Blue Cross's own change logs** (1 October and 21 December 2026): PAwatch finds all
+  192 codes they add, and 378 of the 388 they remove on the logged date. The lists and logs
+  disagree on the other 10: 5 left the October list before the December log removed them, 4
+  that the October log removed stayed in the list until December, and 1 is in none of the lists.
+  The lists also differ from the logs on their own: the October list leaves out 44 codes the
+  August list printed (39 of them are back on 21 December), and the December list drops 57 codes
+  its log doesn't mention, most of them biosimilars (Q5116 to Q5159). PAwatch reports each list
+  as printed.
 - **Speed:** a run that finds nothing new rebuilds everything from the database in under a
-  second; reading a new 30 to 100-page list takes 3 to 13 seconds.
+  second; reading a new 30 to 150-page list takes 3 to 13 seconds.
 - **Not covered:**
   - Anthem (Elevance): anthem.com's robots.txt disallows every PDF, which is how Anthem
     publishes its lists, and its provider news site disallows all crawlers. PAwatch downloads
@@ -60,6 +72,8 @@ From the lists five national payers published by 30 November 2026 (17 versions o
   - Centene's current requirements: Centene publishes them only through a lookup tool. Its
     lists here are the annual ones that CMS rule 0057-F requires (requirements as of
     31 December 2025).
+  - Molina: its site answers PAwatch's requests with an error page, and its robots.txt
+    disallows the folder its PDFs are in.
 
 ## How a list becomes rows
 
@@ -83,14 +97,20 @@ From the lists five national payers published by 30 November 2026 (17 versions o
    on the next page too when it ends a page. A footnote applies to the codes printed with its
    mark. What a row says once (its vendor, the requirement on its first line) reaches its codes
    on later pages, under "(cont.)".
-5. **Read a code table.** A list that prints one code per row (Cigna's) is read row by row
-   between its rules, with the row's dates: precertification from, removed from, a later date
-   for Individual & Family plans, and the plans marked X. A list that dates its rows is also
-   the list as of each date it gives, so a removal scheduled for 29 December is an upcoming
-   change today.
+5. **Read a code table.** A list that prints one code per row (Cigna's, Blue Cross's) is read
+   row by row between its rules, with the row's dates: precertification from, removed from, a
+   later date for Individual & Family plans, and the plans marked X. Each column starts where its
+   text starts, also when titles and text are centred. A date cell may be in words: "Added
+   1/1/2026" is a start, "effective since before 9/1/2019" isn't. An Updates column adds
+   ("Add effective 7/1/2026") or removes a code from a date. Rows printed with the code on
+   their last line are read from the bottom up, and a highlight colour means what the title
+   page says ("Green highlighted codes are managed by EviCore"). A list that dates its rows is
+   also the list as of each date it gives, so a removal scheduled for 29 December is an
+   upcoming change today.
 6. **Score.** Each row starts at 1.0 and loses confidence for named reasons (a code inside a
-   sentence, a row with no service name, a code listed as both required and not); rows under
-   0.75 wait for review.
+   sentence, a row with no service name, a code listed as both required and not, a start date
+   more than six months after the list's own date); rows under 0.75 wait for review. (Blue
+   Cross's January list dates four codes 1/1/2027 to 1/1/2030; its own summary says 1/1/2026.)
 7. **Compare versions.** Codes added and removed, requirements and vendors that move; a code
    inside a range the other version prints isn't a change. Lists posted ahead of their date
    give upcoming changes.
@@ -146,9 +166,10 @@ by the audits above.
 
 CPT® is a registered trademark of the American Medical Association. PAwatch reads codes as
 payers publish them and stores no CPT descriptors; rows carry the payer's own service name and
-a link to the page. Cigna's list prints each code's CPT description: PAwatch keeps none of them
-(nor revenue code names), and shows those rows as "Listed by code" with the page; HCPCS Level
-II descriptions, which CMS publishes, are kept. The AMA licenses commercial use of the CPT code set.
+a link to the page. Cigna's and Blue Cross's lists print each code's CPT description: PAwatch
+keeps none of them (nor revenue code names), and shows those rows as "Listed by code" with the
+page; HCPCS Level II descriptions, which CMS publishes, are kept. The AMA licenses commercial
+use of the CPT code set.
 
 ## License
 

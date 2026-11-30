@@ -29,6 +29,9 @@ def test_links_in_page_json_and_dates():
     assert hint(*found[-1]) == "2027-01-01"
     assert hint("https://x.org/List-Eff-9-1-26.pdf", "") == "2026-09-01"
     assert hint("https://x.org/UHC-Commercial-PA-Requirements-11-2026.pdf", "") == "2026-11-01"
+    # BCBSTX: "Effective July, 1, 2026"; "ma-priorauth-code-list-07012026.pdf"
+    assert hint("https://x.org/list.pdf", "Effective July, 1, 2026") == "2026-07-01"
+    assert hint("https://x.org/ma-priorauth-code-list-07012026.pdf", "") == "2026-07-01"
 
 
 def _server(seen: list):

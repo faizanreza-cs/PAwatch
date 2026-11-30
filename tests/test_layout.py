@@ -414,3 +414,131 @@ def test_a_code_table_with_dates_marks_and_no_cpt_descriptions():
     assert rows["48160"].note.endswith("Plans: Complete/PHS+ /Preferred, Basic Standard")
     assert "Code deleted 12/31/2026" in rows["0571T"].note
     assert "ACA/IFP Precert Effective Date: 1/1/2026" in rows["0571T"].note
+
+
+def test_a_code_table_with_centred_titles_dates_in_words_and_a_highlight():
+    # BCBSTX's Medicare Advantage list: "Description of Procedure Code" (a description, not a
+    # second codes title), descriptions centred under their title, dates left of theirs, an
+    # effective cell in words ("effective since before 9/1/2019", "Added 1/1/2026"), and a
+    # green highlight the title page explains
+    from pawatch.pdf import Fill
+
+    title = page([(80, [(65, "Green highlighted codes are managed by EviCore healthcare.")])])
+    table = page(
+        [
+            (60, [(63, "CPT and HCPCS codes that require")]),
+            (66, [(280, "Description of Procedure Code"), (520, "Effective date")]),
+            (72, [(99, "authorization")]),
+            (85, [(115, "22860"), (205, "Total disc arthroplasty, lumbar"), (497, "12/21/2026")]),
+            (93, [(322, "99491.")]),  # a centred description's last line, with a code in it
+            (105, [(115, "15820"), (207, "Blepharoplasty, lower eyelid")]),
+            (106, [(497, "effective since before")]),
+            (113, [(497, "9/1/2019")]),
+            (125, [(115, "J7355"), (209, "Injection, something, 1 mg"), (497, "Added 1/1/2026")]),
+            (145, [(115, "77520"), (230, "Proton treatment delivery"), (497, "10/1/2025")]),
+        ],
+        number=2,
+        rules=[56, 80, 100, 120, 140, 160],
+    )
+    table.fills = [Fill(110, 142, 145, 156, "green")]
+    rows = {r.code: r for r in parse([title, table])}
+    assert {c: (r.category, r.starts, r.vendor) for c, r in rows.items()} == {
+        "22860": ("", "2026-12-21", ""),
+        "15820": ("", None, ""),
+        "J7355": ("Injection, something, 1 mg", "2026-01-01", ""),
+        "77520": ("", "2025-10-01", "eviCore"),
+    }
+    assert rows["15820"].note == "effective since before 9/1/2019"
+    assert rows["77520"].note.startswith("Green highlight: managed by eviCore")
+    assert "arthroplasty" not in rows["22860"].evidence + rows["22860"].note
+
+
+def test_a_code_table_aligned_to_the_bottom_of_its_rows_with_updates():
+    # BCBSTX's commercial list: a note under a column title, each row's text ending on its
+    # code's line, an "Updates" column that adds or removes codes from a date, and a footer
+    # that ends with the page number
+    table = page(
+        [
+            (
+                100,
+                [
+                    (20, "Procedure Code"),
+                    (155, "PA Category"),
+                    (332, "Code Description"),
+                    (491, "Managed By"),
+                    (640, "Updates"),
+                ],
+            ),
+            (112, [(120, "Note: Outpatient Utilization")]),
+            (124, [(132, "Management category")]),
+            (145, [(112, "Provider Administered Drug")]),
+            (
+                159,
+                [
+                    (20, "G2082"),
+                    (112, "Therapy"),
+                    (261, "Spravato, nasal spray"),
+                    (487, "BCBSTX"),
+                    (556, "Add effective 10/1/2026"),
+                ],
+            ),
+            (175, [(112, "Provider Administered Drug")]),
+            (
+                189,
+                [
+                    (20, "J1562"),
+                    (112, "Therapy"),
+                    (261, "Injection, immune globulin"),
+                    (487, "BCBSTX"),
+                    (556, "Remove effective 4/1/2026"),
+                ],
+            ),
+            (205, [(112, "Advanced Imaging/Radiology,")]),
+            (
+                219,
+                [
+                    (20, "70450"),
+                    (112, "Cardiology"),
+                    (261, "Computed tomography head"),
+                    (487, "Carelon"),
+                    (556, "_"),
+                ],
+            ),
+            (235, [(112, "Infusion Site of Care")]),
+            (
+                249,
+                [
+                    (20, "J1747"),
+                    (112, "Therapy"),
+                    (261, "Injection, spesolimab"),
+                    (487, "BCBSTX"),
+                    (556, "Add to Infusion Site of Care Category 10/1/26."),
+                ],
+            ),
+            (265, [(112, "Medical Oncology")]),
+            (
+                279,
+                [
+                    (20, "J9999"),
+                    (112, "Care"),
+                    (261, "Antineoplastic drug, NOC"),
+                    (487, "Carelon"),
+                    (556, "Add effective 07/01/24: Avzivi"),
+                ],
+            ),
+            (577, [(141, "2026 BCBSTX Commercial Prior Authorization Code List"), (745, "1/62")]),
+        ],
+        rules=[95, 140],
+        width=792,
+    )
+    rows = {r.code: r for r in parse([table])}
+    assert {c: (r.category, r.vendor, r.starts, r.ends) for c, r in rows.items()} == {
+        "G2082": ("Provider Administered Drug Therapy", "", "2026-10-01", None),
+        "J1562": ("Provider Administered Drug Therapy", "", None, "2026-04-01"),
+        "70450": ("Advanced Imaging/Radiology, Cardiology", "Carelon", None, None),
+        "J1747": ("Infusion Site of Care Therapy", "", None, None),
+        "J9999": ("Medical Oncology Care", "Carelon", None, None),
+    }
+    assert "Category 10/1/26" in rows["J1747"].note
+    assert "Computed" not in rows["70450"].evidence + rows["70450"].note
+    assert "62" not in rows["J9999"].note

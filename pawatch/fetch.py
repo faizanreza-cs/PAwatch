@@ -36,8 +36,10 @@ MAX_BYTES = 40 * 1024 * 1024
 _LINK = re.compile(r"<a\b[^>]*?href\s*=\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", re.I | re.S)
 _TAGS = re.compile(r"<[^>]+>")
 _MONTH_YEAR = re.compile(r"(?<!\d)(?<!\d[-_.])(\d{1,2})[-_.](20\d\d)(?!\d)")
-_LABEL_DATE = re.compile(r"((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? "
+# "Effective Oct. 1, 2026", "Effective July, 1, 2026"
+_LABEL_DATE = re.compile(r"((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,? "
                          r"\d{1,2},? \d{4})", re.I)  # fmt: skip
+_FILE_MMDDYYYY = re.compile(r"(?<!\d)(\d\d)(\d\d)(20\d\d)(?!\d)")  # "...-code-list-07012026.pdf"
 
 
 @dataclass
@@ -182,6 +184,8 @@ def hint(url: str, label: str) -> str | None:
         mo, y = int(m.group(1)), int(m.group(2))
         if 1 <= mo <= 12:
             return f"{y}-{mo:02d}-01"
+    if m := _FILE_MMDDYYYY.search(name):
+        return to_date(f"{m.group(1)}/{m.group(2)}/{m.group(3)}")
     return None
 
 

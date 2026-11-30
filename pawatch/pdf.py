@@ -76,6 +76,30 @@ class Line:
 
 
 @dataclass
+class Fill:
+    """A rectangle filled with a highlight colour ("Green highlighted codes are managed by
+    EviCore healthcare")."""
+
+    x0: float
+    top: float
+    x1: float
+    bottom: float
+    colour: str
+
+
+def colour_name(rgb: object) -> str | None:
+    """The highlight colour of an RGB fill; white, black, greys and dark fills are none."""
+    if not isinstance(rgb, (list, tuple)) or len(rgb) != 3:
+        return None
+    r, g, b = (float(x) for x in rgb)
+    if g > r + 0.1 and g > b + 0.1 and g > 0.5:
+        return "green"
+    if r > 0.8 and g > 0.7 and b < 0.5:
+        return "yellow"
+    return None
+
+
+@dataclass
 class Page:
     number: int  # 1-based
     width: float
@@ -85,6 +109,7 @@ class Page:
     rules: list[float] = field(default_factory=list)  # tops of rules across the whole table
     sheet: bool = False  # a spreadsheet's rows: every row is its own record
     edges: list[tuple[float, float, float]] = field(default_factory=list)  # (top, x0, x1)
+    fills: list[Fill] = field(default_factory=list)  # highlights
 
     @property
     def text(self) -> str:
@@ -142,8 +167,11 @@ def load(path: str | Path) -> list[Page]:
                 continue
             edges = [(float(e["top"]), float(e["x0"]), float(e["x1"]))
                      for e in pg.horizontal_edges if e["x1"] - e["x0"] >= 20]  # fmt: skip
+            fills = [Fill(float(r["x0"]), float(r["top"]), float(r["x1"]), float(r["bottom"]), c)
+                     for r in pg.rects if r.get("fill")
+                     and (c := colour_name(r.get("non_stroking_color")))]  # fmt: skip
             pages.append(Page(n, float(pg.width), float(pg.height), lines_of(words),
-                              rules=rules(edges, words), edges=edges))  # fmt: skip
+                              rules=rules(edges, words), edges=edges, fills=fills))  # fmt: skip
     return pages
 
 

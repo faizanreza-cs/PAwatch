@@ -19,7 +19,7 @@ from sqlalchemy import delete, select
 
 from pawatch import db
 from pawatch.changes import code_text, history
-from pawatch.document import DocResult, Row, extract_document
+from pawatch.document import DocResult, Row, check_starts, extract_document
 from pawatch.fetch import read_ledger
 
 _CODE = ["codes.py", "layout.py", "document.py", "pdf.py", "sheet.py"]
@@ -43,8 +43,10 @@ def _files(ledger: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
         files = out.setdefault(e["list_id"], {})
         if e["sha256"] not in files:
             files[e["sha256"]] = dict(e)
-        else:
-            files[e["sha256"]]["label"] = files[e["sha256"]]["label"] or e.get("label", "")
+        else:  # a later download may know what the first didn't
+            first = files[e["sha256"]]
+            first["label"] = first["label"] or e.get("label", "")
+            first["effective_hint"] = first.get("effective_hint") or e.get("effective_hint")
     return {k: list(v.values()) for k, v in out.items()}
 
 
@@ -100,6 +102,7 @@ def _document(conn: Any, archive: Path, list_id: str, f: dict[str, Any],
     d = extract_document(archive / "files" / f["file"], doc_id)
     if d.effective is None and f.get("effective_hint"):
         d.effective, d.effective_source = f["effective_hint"], "link"
+        check_starts(d)
     conn.execute(delete(db.requirements).where(db.requirements.c.doc_id == doc_id))
     conn.execute(delete(db.documents).where(db.documents.c.doc_id == doc_id))
     s = d.summary()

@@ -95,3 +95,21 @@
   match: master-precertification-list-codes-removed-for-providers\.pdf
   max: 1
   removals_for: cigna
+
+- list_id: bcbstx-ma
+  payer: Blue Cross and Blue Shield of Texas (HCSC)
+  product: Medicare Advantage, Texas
+  name: Medicare Advantage, Texas
+  title: Medicare Advantage prior authorization procedure code list, Texas
+  page: https://www.bcbstx.com/provider/claims/claims-eligibility/um/pri-ppo-hmo
+  match: ma-priorauth-code-list-\d{8}
+  max: 6
+
+- list_id: bcbstx-commercial
+  payer: Blue Cross and Blue Shield of Texas (HCSC)
+  product: Commercial (fully insured and certain ASO), Texas
+  name: Commercial, Texas
+  title: Prior authorization procedure code list, fully insured and certain ASO plans, Texas
+  page: https://www.bcbstx.com/provider/claims/claims-eligibility/um/pri-aso
+  match: pa-codes-fully-insured-certain-aso-\d{8}-tx
+  max: 1

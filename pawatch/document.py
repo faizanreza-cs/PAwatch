@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,9 @@ PENALTIES = {
     "no service name for this row": 0.3,
     "code inside a sentence": 0.3,  # (a code in a sentence in the codes column)
     "listed as both required and not required": 0.5,
+    # "Added 1/1/2027", "1/1/2028", "1/1/2029", "1/1/2030" on four rows in a row of a list
+    # effective 1/1/2026 (the payer's own summary: all added 1/1/2026)
+    "starts more than six months after the list's date": 0.5,
 }
 
 _MONTHS = ("january|february|march|april|may|june|july|august|september|october|november|"
@@ -36,6 +39,8 @@ _EFFECTIVE_DATE = re.compile(rf"\beffective date:?\s+({_DATE_TEXT})", re.I)
 _EFFECTIVE = re.compile(rf"^\s*effective(?: date)?:?\s+(?:on\s+)?({_DATE_TEXT})\s*$", re.I | re.M)
 _MONTH_TITLE = re.compile(rf"^\s*({_MONTHS})\.? (20\d\d)\s*$", re.I | re.M)
 _UPDATED = re.compile(rf"\b(?:updated|revised|revision date):?\s+(?:on\s+)?({_DATE_TEXT})", re.I)
+# a month alone: "(Updated October 2026)"
+_UPDATED_MONTH = re.compile(rf"\bupdated:?\s+({_MONTHS})\.? (20\d\d)\b", re.I)
 # file names: Med-Adv-Dual-Eff-10-1-26, 2026_Precert_List, ... - 1-1-2027
 _FILE_DATE = re.compile(r"(?<!\d)(\d{1,2})[-_.](\d{1,2})[-_.](\d{4}|\d{2})(?!\d)")
 _FORMATS = ("%B %d %Y", "%b %d %Y", "%m/%d/%Y", "%m/%d/%y", "%Y-%m-%d")
@@ -148,18 +153,22 @@ def dates(pages: list[Page], name: str) -> tuple[str | None, str, str | None]:
     updated = None
     if m := _UPDATED.search(head):
         updated = to_date(m.group(1))
+    # a month alone ("Updated October 2026") says when the list was updated, not its date
+    month = None
+    if not updated and (m := _UPDATED_MONTH.search(head)):
+        month = to_date(f"{m.group(1)} 1, {m.group(2)}")
     for pattern in (_EFFECTIVE_DATE, _EFFECTIVE):
         if (m := pattern.search(head)) and (d := to_date(m.group(1))):
-            return d, "text", updated
+            return d, "text", updated or month
     if d := file_date(name):
-        return d, "file", updated
+        return d, "file", updated or month
     # a month alone as a title line ("December 2026", Cigna's list): its first day
     top = "\n".join(ln.text for ln in pages[0].lines[:8]) if pages else ""
     if (m := _MONTH_TITLE.search(top)) and (d := to_date(f"{m.group(1)} 1, {m.group(2)}")):
-        return d, "text", updated
+        return d, "text", updated or month
     if updated:
         return updated, "updated", updated
-    return None, "none", updated
+    return None, "none", month
 
 
 def score(rows: list[Row], accept: float = ACCEPT) -> list[Row]:
@@ -175,6 +184,23 @@ def score(rows: list[Row], accept: float = ACCEPT) -> list[Row]:
         r.confidence = round(max(c, 0.0), 2)
         r.accepted = r.confidence >= accept
     return rows
+
+
+def check_starts(doc: DocResult, accept: float = ACCEPT) -> None:
+    """A row that says it starts more than six months after its list's date (effective or
+    updated, the later) waits for review, and its date isn't used: lists are posted shortly
+    before they take effect, so the date is more likely a typo than a plan."""
+    ref = max((d for d in (doc.effective, doc.updated) if d), default=None)
+    if not ref:
+        return
+    limit = (date.fromisoformat(ref) + timedelta(days=183)).isoformat()
+    why = "starts more than six months after the list's date"
+    for r in doc.rows:
+        if r.starts and r.starts > limit and why not in r.reasons:
+            r.reasons.append(why)
+            r.starts = None  # (the printed date stays in the evidence)
+            r.confidence = round(max(r.confidence - PENALTIES[why], 0.0), 2)
+            r.accepted = r.confidence >= accept
 
 
 def dedupe(rows: list[Row]) -> list[Row]:
@@ -208,6 +234,8 @@ def extract_document(path: str | Path, doc_id: str | None = None) -> DocResult:
             tokens.add(c.code)
             if c.end:
                 tokens.add(c.end)
-    return DocResult(doc_id, str(path), _title(pages), effective, source, updated, len(pages),
-                     sum(p.scanned for p in pages), rows, time.perf_counter() - t0,
-                     tokens)  # fmt: skip
+    doc = DocResult(doc_id, str(path), _title(pages), effective, source, updated, len(pages),
+                    sum(p.scanned for p in pages), rows, time.perf_counter() - t0,
+                    tokens)  # fmt: skip
+    check_starts(doc)
+    return doc
