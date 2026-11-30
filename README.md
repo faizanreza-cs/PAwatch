@@ -21,7 +21,7 @@ before it takes effect.
 
 ## What it found
 
-From the lists four national payers published by 30 November 2026 (15 versions of 7 lists):
+From the lists five national payers published by 30 November 2026 (17 versions of 9 lists):
 
 | List | Versions read | Codes in the latest | Changes found |
 |---|---|---|---|
@@ -32,9 +32,11 @@ From the lists four national payers published by 30 November 2026 (15 versions o
 | Humana Medicare Advantage, drugs | 1 Jul 2026, **1 Jan 2027** | 414 | 29 removed from 1 January 2027 |
 | Cigna, employer and Individual & Family plans | 1 Jul, **1 Dec 2026** | 2,280 | 36 added from 1 Oct and 6 removed on 25–30 Sep 2026; **118 to be removed on 29 and 31 Dec 2026** (20 of them CPT codes deleted at year end); 3 newly marked as delegated to EviCore |
 | Aetna, commercial and Medicare | updated 1 Dec 2026 | 585 | (one version so far) |
+| Wellcare (Centene) Medicare Advantage, Texas | as of 31 Dec 2025 (annual CMS list) | 12,055 | (one version so far) |
+| Ambetter (Centene) Marketplace, Texas | as of 31 Dec 2025 (annual CMS list) | 3,897 | (one version so far) |
 
 - **Accuracy, checked by eye:** 60 rows drawn at random from each list's latest version were
-  checked against their page. All 420 have the right code, service and requirement (prior
+  checked against their page. All 540 have the right code, service and requirement (prior
   authorization, notification or site-of-service review); Cigna's also have the right dates and
   plan marks. Notes reach the codes they are about:
   Humana's "Augmentative and alternative communication devices – Notification Required" applies
@@ -51,6 +53,13 @@ From the lists four national payers published by 30 November 2026 (15 versions o
   to its 2027 list carries that mark.
 - **Speed:** a run that finds nothing new rebuilds everything from the database in under a
   second; reading a new 30 to 100-page list takes 3 to 13 seconds.
+- **Not covered:**
+  - Anthem (Elevance): anthem.com's robots.txt disallows every PDF, which is how Anthem
+    publishes its lists, and its provider news site disallows all crawlers. PAwatch downloads
+    nothing a site's robots.txt disallows.
+  - Centene's current requirements: Centene publishes them only through a lookup tool. Its
+    lists here are the annual ones that CMS rule 0057-F requires (requirements as of
+    31 December 2025).
 
 ## How a list becomes rows
 
@@ -120,7 +129,7 @@ make eval                                         # the synthetic corpus and its
 
 ## Tests
 
-**40 offline tests:** codes and ranges, tables built by hand from the real layouts and their
+**41 offline tests:** codes and ranges, tables built by hand from the real layouts and their
 traps, effective dates, scoring, change detection and dated rows, robots.txt rules, the
 downloader against a fake payer site,
 the build into a database, and the web app end to end (sign-in links that work once, forms

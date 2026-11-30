@@ -154,9 +154,12 @@ def build(sources: Path, archive: Path, url: str | None = None,
                 d, new = _document(conn, archive, list_id, f, key)
                 docs.append(d)
                 extracted += new
-            # one version per effective date: the file with more codes
+            # one version per effective date: the file with more codes. A file with no codes
+            # (a summary posted where the list was) isn't a version of the list.
             by_date: dict[str, DocResult] = {}
             for d in docs:
+                if not any(r.code for r in d.rows):
+                    continue
                 k = d.effective or ""
                 if k not in by_date or len(d.rows) > len(by_date[k].rows):
                     by_date[k] = d

@@ -87,3 +87,28 @@ def test_build_from_an_archive(tmp_path):
     assert {e for _, e in current} == {"2026-07-01"}  # the 2027 lists aren't in effect yet
     again = build(sources, archive, url, today=date(2026, 11, 30))
     assert all(v["extracted_now"] == 0 for v in again.values())
+
+
+def test_a_file_with_no_codes_is_not_a_version(tmp_path):
+    # a payer posts a one-page summary where its list was: it changes nothing
+    from reportlab.pdfgen import canvas
+
+    url = build_archive(tmp_path)
+    sources, archive = tmp_path / "sources.yaml", tmp_path / "archive"
+    with db.engine(url).connect() as conn:
+        before = set(conn.execute(select(db.changes.c.list_id, db.changes.c.code)).all())
+    list_id = json.loads(sources.read_text())[0]["list_id"]
+    pdf = archive / "files" / f"{list_id}-summary.pdf"
+    c = canvas.Canvas(str(pdf))
+    c.drawString(72, 720, "Prior authorization summary: call the number on the member's card.")
+    c.save()
+    sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
+    entry = {"list_id": list_id, "url": "https://x.org/summary.pdf", "status": "ok",
+             "label": "", "file": pdf.name, "sha256": sha, "fetched_at": "2026-11-30"}  # fmt: skip
+    with (archive / "ledger.jsonl").open("a") as f:
+        f.write("\n" + json.dumps(entry))
+    out = build(sources, archive, url, today=date(2026, 11, 30))
+    assert all(d != f"{list_id}-{sha[:12]}" for _, d in out[list_id]["versions"])
+    with db.engine(url).connect() as conn:
+        after = set(conn.execute(select(db.changes.c.list_id, db.changes.c.code)).all())
+    assert after == before

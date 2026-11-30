@@ -39,6 +39,9 @@ def test_split_code_is_joined():
 def test_revenue_codes_only_in_runs():
     assert texts("900, 904, 910", revenue=True) == ["0900", "0904", "0910"]
     assert texts("up to 10 per request", revenue=True) == []
+    # four-digit revenue codes in use (Centene: "1001, 1002, 944, 945"), never a year
+    assert texts("1001, 1002, 944, 945", revenue=True) == ["1001", "1002", "0944", "0945"]
+    assert texts("2025, 2026", revenue=True) == []
     # or one, named as such (Cigna: "Revenue Code 0161")
     assert texts("Revenue Code 0161", revenue=True) == ["0161"]
     assert texts("Revenue Code 0161") == []

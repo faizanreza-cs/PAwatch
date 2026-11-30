@@ -356,6 +356,7 @@ class _State:
     row_id: int = 0
     row_kind: str | None = None  # "Notification Required" printed at the top of the row
     run_kind: tuple[str, bool] | None = None  # the last run's requirement, and if stated
+    run_detail: str = ""  # the last run's subgroup, from the notes column
     lead_in: str = ""  # a statement that ends a page, about the codes the next page goes on with
     marks: dict[int, dict[str, str]] = field(default_factory=dict)  # each row's footnotes
     legend: dict[str, str] = field(default_factory=dict)  # marks the title pages explain
@@ -675,7 +676,9 @@ def _row_requirements(page: Page, body: list[Cells], state: _State, carried: boo
         said = stated or _SITE.search(req_text or context) or run.exempt
         if continued and n == 0 and not said and state.run_kind:
             kind, stated = state.run_kind  # the subgroup the last page ended in goes on
-        state.run_kind = (kind, stated)
+        if continued and n == 0 and not detail and not run.label:
+            detail = state.run_detail  # and so does its name ("Orthotics, Prosthetics ...")
+        state.run_kind, state.run_detail = (kind, stated), detail
         vendor = _vendor(detail + " " + notes) or row_vendor
         effective = None
         m = _DATE.search(" ".join([eff_text, notes, detail]))

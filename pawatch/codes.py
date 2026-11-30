@@ -24,7 +24,10 @@ MARKERS = "*†‡§^+#"
 _CPT = re.compile(r"\d{5}")
 _CPT_LETTER = re.compile(r"\d{4}[FTUM]")
 _HCPCS = re.compile(r"[ABCEGHJKLMPQRSTUV]\d{4}")  # the letters HCPCS Level II uses
-_REVENUE = re.compile(r"0?\d{3}")
+# revenue codes: 0100-0999 (printed with or without the 0), and the four-digit ranges in use:
+# 1000-1005 (behavioral health accommodation), 2100-2109 (alternative therapy), 3101-3109 (adult
+# day care); never a year
+_REVENUE = re.compile(r"0?\d{3}|100[0-5]|210\d|310[1-9]")
 _RANGE_WORDS = {"-", "–", "—", "to", "through", "thru"}
 _DASHES = "-–—"
 

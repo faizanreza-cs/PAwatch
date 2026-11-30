@@ -62,6 +62,22 @@
   title: Participating provider precertification list
   url: https://www.aetna.com/content/dam/aetna/pdfs/aetnacom/healthcare-professionals/2026_Precert_List.pdf
 
+- list_id: wellcare-tx
+  payer: Wellcare (Centene)
+  product: Medicare Advantage, Texas
+  name: Medicare Advantage, Texas
+  title: Medicare Advantage prior authorization requirements, Texas contracts H0174, H4506 and H7323 (CMS-0057-F list, as of 31 December 2025)
+  page: https://www.wellcare.com/en/texas/providers/medicare/authorizations
+  match: tx_wellcare_medicare_h\d+_priorauthreq
+  max: 1
+
+- list_id: ambetter-tx
+  payer: Ambetter from Superior HealthPlan (Centene)
+  product: Marketplace (Individual & Family), Texas
+  name: Marketplace, Texas
+  title: Marketplace prior authorization requirements, Texas (CMS-0057-F list, as of 31 December 2025)
+  url: https://www.ambetterhealth.com/content/dam/centene/Superior/Ambetter/PDFs/TXAmbetter_SHP_Marketplace_29418_PriorAuthReq_R.pdf
+
 - list_id: cigna
   payer: Cigna Healthcare
   product: Commercial and Individual & Family
