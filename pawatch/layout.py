@@ -22,7 +22,7 @@ import statistics
 from dataclasses import dataclass, field
 
 from pawatch import codes as codes_mod
-from pawatch.pdf import Line, Page, Word
+from pawatch.pdf import Line, Page, Word, spanning
 
 GUTTER = 8.0  # pt: a column's text may start this far left of its title
 ALIGN = 5.0  # pt: two cells start the same row when their tops are this close
@@ -154,14 +154,17 @@ class Layout:
         return any(c.role == r for c in self.columns)
 
 
-def header(lines: list[Line], i: int, width: float) -> tuple[Layout, int] | None:
-    """The layout a header starting at ``lines[i]`` defines, and the index of its last line."""
+def header(lines: list[Line], i: int, width: float,
+           floor: int = 0) -> tuple[Layout, int] | None:  # fmt: skip
+    """The layout a header starting at ``lines[i]`` defines, and the index of its last line.
+    ``floor``: lines before it belong to an earlier header and can't be part of this one (a
+    sentence in the codes column, "...CPT codes or", would otherwise join its last line)."""
     base = lines[i]
     titled = [p for p in base.phrases if len(p.text.split()) <= 10 and role(p.text) == "codes"]
     if not titled or codes_mod.find(base.text):
         return None
     band = [base]
-    for j in range(max(0, i - 2), min(len(lines), i + 3)):
+    for j in range(max(floor, i - 2), min(len(lines), i + 3)):
         ln = lines[j]
         if j == i or abs(ln.top - base.top) > 16 or codes_mod.find(ln.text):
             continue
@@ -236,6 +239,9 @@ class Requirement:
     evidence: str
     reasons: list[str] = field(default_factory=list)
     carried: bool = False  # read under the last page's header
+    row_id: int = 0  # the table row it belongs to, the same across pages
+    stated: bool = False  # the requirement came from a statement next to its codes
+    row_kind: str | None = None  # the requirement stated at the top of its row, if any
 
 
 @dataclass
@@ -259,6 +265,9 @@ class _State:
     category: str = ""
     exclusions: str = ""
     flags: tuple[str, bool, bool] = ("", False, False)  # label, exempt, plans at a row's end
+    vendors: set[str] = field(default_factory=set)  # the vendors the current row names
+    row_id: int = 0
+    row_kind: str | None = None  # "Notification Required" printed at the top of the row
     last: Layout | None = None  # the last header's columns, for pages that go on without one
 
 
@@ -275,9 +284,11 @@ def _boilerplate(line: Line) -> bool:
 
 
 def _full_width(line: Line, layout: Layout) -> bool:
-    """A footnote or paragraph across the table: the table ends there."""
+    """A footnote or paragraph across the table, from its first column into the codes column:
+    the table ends there. (Text that only spills from a middle column doesn't end it.)"""
     cx = layout.codes.x0
-    return any(p.x0 < cx - 20 and p.x1 > cx + 40 and not codes_mod.find(p.text)
+    first_end = layout.columns[0].x1 if len(layout.columns) > 1 else cx
+    return any(p.x0 < first_end and p.x1 > cx + 40 and not codes_mod.find(p.text)
                for p in line.phrases)  # fmt: skip
 
 
@@ -420,6 +431,7 @@ def _row_starts(body: list[Cells], code_lines: set[int], rules: list[float],
 
 def _runs(rows: list[Cells], revenue: bool,
           flags: tuple[str, bool, bool] = ("", False, False),
+          splits: list[float] | None = None,
           ) -> tuple[list[_Run], tuple[str, bool, bool]]:  # fmt: skip
     """The code runs of one table row, with the label and exemption each one is under. Numbers
     after a note that names them as plans or groups ("employer group plan codes listed below")
@@ -435,6 +447,9 @@ def _runs(rows: list[Cells], revenue: bool,
         words = codes_mod.words_beside(text)
         if found and not (plans and len(words) <= 2):
             near = last_code_bottom is not None and c.top - last_code_bottom <= pitch
+            if near and splits and any(
+                    (last_code_bottom or 0) - 2 <= r <= c.top + 2 for r in splits):  # fmt: skip
+                near = False  # a rule between them: another subgroup
             if runs and near and runs[-1].label == label and runs[-1].exempt == exempt:
                 runs[-1].rows.append(c)
             else:
@@ -454,7 +469,8 @@ def _runs(rows: list[Cells], revenue: bool,
 
 
 def _row_requirements(page: Page, body: list[Cells], state: _State, carried: bool,
-                      revenue: bool, continued: bool) -> list[Requirement]:  # fmt: skip
+                      revenue: bool, continued: bool,
+                      layout: Layout | None = None) -> list[Requirement]:  # fmt: skip
     """``continued``: the row goes on from the last page, with its name, exclusions and the
     label and notes its codes were under."""
     cat_text = " ".join(c.get("category") for c in body if c.get("category"))
@@ -464,16 +480,35 @@ def _row_requirements(page: Page, body: list[Cells], state: _State, carried: boo
             state.category, state.exclusions = name, exclusions
         elif exclusions:
             state.exclusions = (state.exclusions + " " + exclusions).strip()
-    runs, state.flags = _runs(body, revenue, state.flags if continued else ("", False, False))
+    if not continued:
+        state.row_id += 1
+    sub = _sub_rules(page, layout, body[0].top, body[-1].bottom + 1)
+    runs, state.flags = _runs(body, revenue, state.flags if continued else ("", False, False),
+                              sub)  # fmt: skip
     side = [c for c in body if c.get("notes") or c.get("requirement") or c.get("effective")]
     codes_notes = [c for c in body if c.get("codes") and not codes_mod.find(c.get("codes"))]
+    # a vendor the row names once, maybe pages away from some of its codes, manages them all
+    named = {_vendor(c.get("notes") + " " + c.get("codes")) for c in side + codes_notes} - {""}
+    state.vendors = (state.vendors | named) if continued else named
+    row_vendor = next(iter(state.vendors)) if len(state.vendors) == 1 else ""
     out: list[Requirement] = []
     row_top = body[0].top
+    if not continued:
+        # a statement on the row's first line (beside the service name) is about the whole row;
+        # one further down is about the subgroup it heads ("... Devices - Notification Required")
+        first = [c for c in body if abs(c.top - row_top) <= ALIGN]
+        top_text = " ".join(c.get(r) for c in first for r in ("category", "notes", "requirement"))
+        m = _STATED.search(top_text)
+        state.row_kind = _kind_of_requirement(m.group(0)) if m else None
     row_end = body[-1].bottom + 1
     for n, run in enumerate(runs):
         start = max(runs[n - 1].bottom + 4 if n else row_top - 4, run.top - LEAD)
         end = runs[n + 1].top - LEAD if n + 1 < len(runs) else row_end
         end = max(end, run.bottom + 4)
+        if sub:
+            # the list rules off each subgroup (its notes and codes): that is the run's text
+            start = max([row_top - 4, *(r - 1 for r in sub if r <= run.top + 2)])
+            end = min([row_end, *(r - 1 for r in sub if r > run.top + 2)])
         near = [c for c in side if start <= c.top < end]
         detail = " ".join(" ".join(c.get(r) for r in ("notes",) if c.get(r)) for c in near)
         req_text = " ".join(c.get("requirement") for c in near).strip()
@@ -481,7 +516,8 @@ def _row_requirements(page: Page, body: list[Cells], state: _State, carried: boo
         notes = " ".join(c.get("codes") for c in codes_notes if start <= c.top < end)
         context = " ".join([state.category, detail, req_text, notes, run.label])
         kind = "exempt" if run.exempt else _kind_of_requirement(req_text or context)
-        vendor = _vendor(detail + " " + notes)
+        stated = bool(_STATED.search(req_text or context)) or bool(req_text)
+        vendor = _vendor(detail + " " + notes) or row_vendor
         effective = None
         m = _DATE.search(" ".join([eff_text, notes, detail]))
         if m:
@@ -507,6 +543,7 @@ def _row_requirements(page: Page, body: list[Cells], state: _State, carried: boo
                     " ".join(x for x in (run.label, detail) if x)[:300].strip(),
                     code.code, code.end, code.kind, code.marker, kind, vendor, note[:300],
                     effective, (state.category + " | " + c.line.text)[:400], reasons, carried,
+                    state.row_id, stated, state.row_kind,
                 ))  # fmt: skip
     if not runs and state.category and cat_text:
         # a service listed without codes ("see the cardiology list"): kept, so a search by
@@ -517,9 +554,41 @@ def _row_requirements(page: Page, body: list[Cells], state: _State, carried: boo
             page.number, round(row_top, 1), state.category, detail[:300].strip(), None, None,
             "service", "", _kind_of_requirement(" ".join([cat_text, detail, notes])),
             _vendor(detail + " " + notes), notes[:300], None,
-            (state.category + " | " + body[0].line.text)[:400], [], carried,
+            (state.category + " | " + body[0].line.text)[:400], [], carried, state.row_id,
         ))  # fmt: skip
     return out
+
+
+def _sub_rules(page: Page, layout: Layout | None, top: float, bottom: float) -> list[float]:
+    """Rules drawn across the notes and codes columns inside a row: where a list separates the
+    subgroups of a service (Humana's "Airway clearance devices", "Augmentative and alternative
+    communication devices - Notification Required", ...)."""
+    if layout is None or not layout.has("notes") or not page.edges:
+        return []
+    notes = next(c for c in layout.columns if c.role == "notes")
+    codes = layout.codes
+    right = min(page.width - 30, codes.x0 + GUTTER + 110)
+    found = spanning(page.edges, notes.x0 + GUTTER + 2, right)
+    return [y for y in found if top + 4 < y < bottom]
+
+
+def _whole_rows(reqs: list[Requirement]) -> list[Requirement]:
+    """What a row says once applies to all its codes, also those on another page: the one
+    vendor it names ("managed by Cohere"), and the requirement printed on its first line
+    ("Notification Required") for runs of codes with no statement of their own."""
+    groups: dict[int, list[Requirement]] = {}
+    for r in reqs:
+        groups.setdefault(r.row_id, []).append(r)
+    for rows in groups.values():
+        vendors = {r.vendor for r in rows} - {""}
+        if len(vendors) == 1:
+            v = vendors.pop()
+            for r in rows:
+                r.vendor = r.vendor or v
+        for r in rows:
+            if not r.stated and r.row_kind and r.requirement != "exempt":
+                r.requirement = r.row_kind
+    return reqs
 
 
 def parse(pages: list[Page], revenue: bool = True) -> list[Requirement]:
@@ -534,13 +603,15 @@ def parse(pages: list[Page], revenue: bool = True) -> list[Requirement]:
         carried = False
         segments: list[tuple[Layout, list[Line], bool]] = []
         current: list[Line] = []
+        floor = 0
         while i < len(lines):
-            found = header(lines, i, page.width)
+            found = header(lines, i, page.width, floor)
             if found is not None:
                 if state.layout is not None and current:
                     segments.append((state.layout, current, carried))
                 state.layout, i = found
                 state.last = state.layout
+                floor = i + 1
                 current, carried = [], False
                 body_from = i
                 i += 1
@@ -570,9 +641,9 @@ def parse(pages: list[Page], revenue: bool = True) -> list[Requirement]:
                 e = starts[n + 1] if n + 1 < len(starts) else len(body)
                 if body[s:e]:
                     out += _row_requirements(
-                        page, body[s:e], state, was_carried, revenue, continued and n == 0
+                        page, body[s:e], state, was_carried, revenue, continued and n == 0, layout
                     )
-    return out
+    return _whole_rows(out)
 
 
 def _lines_up(seg: list[Line], layout: Layout) -> bool:
@@ -581,7 +652,8 @@ def _lines_up(seg: list[Line], layout: Layout) -> bool:
     col = layout.codes
     hits = [w for ln in seg for w in ln.words if codes_mod.kind_of(codes_mod._split(w.text)[0])]
     inside = [w for w in hits if col.x0 <= w.x0 < col.x1]
-    if not hits or len(inside) < 0.9 * len(hits):
+    # most codes sit in the codes column (a note may mention a few: "(66989, 66991, 0253T)")
+    if not hits or len(inside) < 0.66 * len(hits):
         return False
     # and they're lists of codes, not codes mentioned in sentences
     cells = [split(ln, layout).get("codes") for ln in seg]

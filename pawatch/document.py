@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from pawatch import layout
+from pawatch.codes import find
 from pawatch.pdf import Page, load
 
 ACCEPT = 0.75
@@ -101,6 +102,7 @@ class DocResult:
     scanned_pages: int
     rows: list[Row]
     seconds: float
+    tokens: set[str] = field(default_factory=set)  # every code-shaped token in the text
 
     def summary(self) -> dict[str, Any]:
         coded = [r for r in self.rows if r.code]
@@ -189,5 +191,12 @@ def extract_document(path: str | Path, doc_id: str | None = None) -> DocResult:
                         q.marker, q.requirement, q.vendor, q.note, q.effective, q.evidence,
                         reasons=list(q.reasons)))  # fmt: skip
     rows = score(dedupe(rows))
+    tokens: set[str] = set()
+    for p in pages:
+        for c in find(p.text.replace("\n", " ")):
+            tokens.add(c.code)
+            if c.end:
+                tokens.add(c.end)
     return DocResult(doc_id, str(path), _title(pages), effective, source, updated, len(pages),
-                     sum(p.scanned for p in pages), rows, time.perf_counter() - t0)  # fmt: skip
+                     sum(p.scanned for p in pages), rows, time.perf_counter() - t0,
+                     tokens)  # fmt: skip

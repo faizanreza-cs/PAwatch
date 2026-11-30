@@ -169,3 +169,51 @@ def test_row_effective_date_and_numbered_rows():
         ("21245", "Dental implants", None),
         ("21246", "Dental implants", None),
     ]
+
+
+def test_a_sentence_in_the_codes_column_is_not_a_second_header():
+    # "...to obtain prior authorization, CPT codes or" right under UnitedHealthcare's header
+    pg = page(
+        [
+            *three_column_header(),
+            (105, [(CODES, "to obtain prior authorization, CPT codes or")]),
+            (118, [(CODES, "HCPCS codes.")]),
+            (
+                216,
+                [
+                    (CAT, "Non-emergency air transport"),
+                    (NOTES, "Prior authorization"),
+                    (CODES, "A0430 A0431"),
+                ],
+            ),
+        ],
+        rules=[103, 212, 240],
+    )
+    rows = parse([pg])
+    assert [(r.code, r.category) for r in rows] == [
+        ("A0430", "Non-emergency air transport"),
+        ("A0431", "Non-emergency air transport"),
+    ]
+
+
+def test_a_rows_vendor_and_statement_reach_its_codes_on_the_next_page():
+    # Humana: "Notification Required" and "managed by Cohere" are said once, at the row's top
+    head = [(238, [(78, "Category"), (271, "Subcategory/notes"), (410, "Codes")])]
+    first = page(
+        [
+            *head,
+            (
+                252,
+                [(78, "Diagnostic imaging"), (271, "Notification Required"), (410, "70460, 70470")],
+            ),
+            (264, [(271, "Managed by Cohere"), (410, "70471, 70481")]),
+        ],
+        number=1,
+        rules=[249, 700],
+    )
+    second = page(
+        [(80, [(271, "For questions, call 833-283-0033."), (410, "72132, 72133")])], number=2
+    )
+    rows = parse([first, second])
+    assert [r.code for r in rows][-2:] == ["72132", "72133"]
+    assert {(r.requirement, r.vendor) for r in rows} == {("notification", "Cohere")}

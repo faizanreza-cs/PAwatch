@@ -1,4 +1,4 @@
-"""Command line: ``pawatch extract | inspect | audit | corpus | evaluate``."""
+"""Command line: ``pawatch extract | inspect | audit | changes | corpus | evaluate``."""
 
 from __future__ import annotations
 
@@ -30,6 +30,11 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("file")
     a.add_argument("--n", type=int, default=60)
     a.add_argument("--seed", type=int, default=1)
+    ch = sub.add_parser("changes", help="what changed between two versions of a list")
+    ch.add_argument("old")
+    ch.add_argument("new")
+    ch.add_argument("--today", help="YYYY-MM-DD (default: today), for upcoming changes")
+    ch.add_argument("--out", help="write the changes to this CSV file")
     c = sub.add_parser("corpus", help="generate the synthetic lists and their answer key")
     c.add_argument("--out", default="data/synthetic")
     c.add_argument("--seed", type=int, default=7)
@@ -59,6 +64,32 @@ def main(argv: list[str] | None = None) -> int:
         from pawatch.audit import report
 
         print("\n".join(report(args.file, args.n, args.seed)))
+        return 0
+    if args.cmd == "changes":
+        from datetime import date
+
+        from pawatch.changes import compare
+        from pawatch.document import extract_document
+
+        old, new = extract_document(args.old), extract_document(args.new)
+        today = date.fromisoformat(args.today) if args.today else None
+        found = compare(old, new, new.doc_id, today)
+        print(f"{old.doc_id} ({old.effective}) -> {new.doc_id} ({new.effective}): "
+              f"{len(found)} changes")  # fmt: skip
+        for chg in found:
+            when = "upcoming" if chg.upcoming else "in effect"
+            ok = "confirmed" if chg.confirmed else "check: " + "; ".join(chg.reasons)
+            print(
+                f"  {chg.change:<11} {chg.code:<12} {(chg.before or '-'):<14} -> "
+                f"{(chg.after or '-'):<14} p.{chg.page:<3} {when:<9} {ok:<10} | "
+                f"{chg.category[:50]}"
+            )
+        if args.out:
+            rows = [chg.to_dict() for chg in found]
+            with open(args.out, "w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["code"])
+                w.writeheader()
+                w.writerows(rows)
         return 0
     if args.cmd == "corpus":
         from pawatch.synth import corpus

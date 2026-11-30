@@ -84,6 +84,7 @@ class Page:
     scanned: bool = False
     rules: list[float] = field(default_factory=list)  # tops of rules across the whole table
     sheet: bool = False  # a spreadsheet's rows: every row is its own record
+    edges: list[tuple[float, float, float]] = field(default_factory=list)  # (top, x0, x1)
 
     @property
     def text(self) -> str:
@@ -135,10 +136,10 @@ def load(path: str | Path) -> list[Page]:
             raw = pg.extract_words(x_tolerance=1.5, y_tolerance=2.5)
             words = [Word(w["text"], w["x0"], w["x1"], w["top"], w["bottom"]) for w in raw]
             lines = lines_of(words)
-            edges = [(e["top"], e["x0"], e["x1"]) for e in pg.horizontal_edges]
-            pages.append(
-                Page(n, float(pg.width), float(pg.height), lines, rules=rules(edges, words))
-            )
+            edges = [(float(e["top"]), float(e["x0"]), float(e["x1"]))
+                     for e in pg.horizontal_edges if e["x1"] - e["x0"] >= 20]  # fmt: skip
+            pages.append(Page(n, float(pg.width), float(pg.height), lines,
+                              rules=rules(edges, words), edges=edges))  # fmt: skip
     return pages
 
 
@@ -147,19 +148,27 @@ def rules(edges: list[tuple[float, float, float]], words: list[Word]) -> list[fl
     the line between two rows. A rule may be drawn in pieces, one per cell."""
     if not words:
         return []
-    left, right = min(w.x0 for w in words), max(w.x1 for w in words)
+    return spanning(edges, min(w.x0 for w in words), max(w.x1 for w in words))
+
+
+def spanning(edges: list[tuple[float, float, float]], left: float, right: float) -> list[float]:
+    """Tops of the rules that run unbroken across 85% of ``left`` to ``right``. A rule may be
+    drawn in pieces, one per cell, that touch; the shading behind each line of a cell leaves a
+    gap at every cell's padding, so it doesn't count."""
     by_y: dict[int, list[tuple[float, float]]] = {}
     for top, x0, x1 in edges:
-        if x1 - x0 >= 20:
-            by_y.setdefault(round(top), []).append((max(x0, left), min(x1, right)))
+        a, b = max(x0, left), min(x1, right)
+        if b - a >= 20:
+            by_y.setdefault(round(top), []).append((a, b))
     out = []
     for y, segs in sorted(by_y.items()):
-        covered, end = 0.0, left
+        longest, start, end = 0.0, None, None
         for a, b in sorted(segs):
-            if b <= end:
-                continue
-            covered += b - (end if a <= end + 3 else a)  # pieces that touch join up
-            end = b
-        if covered >= 0.85 * (right - left):
+            if start is None or end is None or a > end + 3:
+                start, end = a, b
+            else:
+                end = max(end, b)
+            longest = max(longest, end - start)
+        if longest >= 0.85 * (right - left):
             out.append(float(y))
     return out
