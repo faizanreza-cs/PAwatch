@@ -28,6 +28,9 @@ def test_effective_date_line_wins_over_dates_in_sentences():
 
 def test_title_line_date_and_updated_fallback():
     assert dates([page([(80, [(72, "Effective October 1, 2026")])])], "x.pdf")[0] == "2026-10-01"
+    # a month alone under the title (Cigna: "December 2026"): its first day
+    title = page([(80, [(65, "Master Precertification List")]), (120, [(65, "December 2026")])])
+    assert dates([title], "list.pdf") == ("2026-12-01", "text", None)
     pages = [page([(80, [(72, "Updated December 1, 2026")])])]
     assert dates(pages, "2026_Precert_List.pdf") == ("2026-12-01", "updated", "2026-12-01")
 

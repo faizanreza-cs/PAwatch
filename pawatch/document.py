@@ -34,6 +34,7 @@ _DATE_TEXT = (rf"(?:{_MONTHS})\.? \d{{1,2}}(?:st|nd|rd|th)?,? \d{{4}}"
 # 2026" only as a title line ("Effective Jan. 1, 2026, CMS requires..." is about something else)
 _EFFECTIVE_DATE = re.compile(rf"\beffective date:?\s+({_DATE_TEXT})", re.I)
 _EFFECTIVE = re.compile(rf"^\s*effective(?: date)?:?\s+(?:on\s+)?({_DATE_TEXT})\s*$", re.I | re.M)
+_MONTH_TITLE = re.compile(rf"^\s*({_MONTHS})\.? (20\d\d)\s*$", re.I | re.M)
 _UPDATED = re.compile(rf"\b(?:updated|revised|revision date):?\s+(?:on\s+)?({_DATE_TEXT})", re.I)
 # file names: Med-Adv-Dual-Eff-10-1-26, 2026_Precert_List, ... - 1-1-2027
 _FILE_DATE = re.compile(r"(?<!\d)(\d{1,2})[-_.](\d{1,2})[-_.](\d{4}|\d{2})(?!\d)")
@@ -83,6 +84,8 @@ class Row:
     confidence: float = 1.0
     accepted: bool = True
     reasons: list[str] = field(default_factory=list)
+    starts: str | None = None  # the row's own dates: required from ``starts``, until ``ends``
+    ends: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -103,6 +106,10 @@ class DocResult:
     rows: list[Row]
     seconds: float
     tokens: set[str] = field(default_factory=set)  # every code-shaped token in the text
+    # a list that dates each row: the list as of one date (``of`` is its file's doc_id), with
+    # every code's printed dates, also of the rows not in effect that day
+    of: str | None = None
+    printed: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
 
     def summary(self) -> dict[str, Any]:
         coded = [r for r in self.rows if r.code]
@@ -128,7 +135,7 @@ def _title(pages: list[Page]) -> str:
     out: list[str] = []
     for t in lines:
         if (_EFFECTIVE.search(t) or _EFFECTIVE_DATE.search(t) or _UPDATED.search(t)
-                or len(" ".join(out)) > 90):  # fmt: skip
+                or _MONTH_TITLE.search(t) or len(" ".join(out)) > 90):  # fmt: skip
             break
         out.append(t)
     return " ".join(" ".join(out).split())
@@ -146,6 +153,10 @@ def dates(pages: list[Page], name: str) -> tuple[str | None, str, str | None]:
             return d, "text", updated
     if d := file_date(name):
         return d, "file", updated
+    # a month alone as a title line ("December 2026", Cigna's list): its first day
+    top = "\n".join(ln.text for ln in pages[0].lines[:8]) if pages else ""
+    if (m := _MONTH_TITLE.search(top)) and (d := to_date(f"{m.group(1)} 1, {m.group(2)}")):
+        return d, "text", updated
     if updated:
         return updated, "updated", updated
     return None, "none", updated
@@ -189,7 +200,7 @@ def extract_document(path: str | Path, doc_id: str | None = None) -> DocResult:
     for q in layout.parse(pages):
         rows.append(Row(doc_id, q.page, q.y, q.category, q.detail, q.code, q.end, q.kind,
                         q.marker, q.requirement, q.vendor, q.note, q.effective, q.evidence,
-                        reasons=list(q.reasons)))  # fmt: skip
+                        reasons=list(q.reasons), starts=q.starts, ends=q.ends))  # fmt: skip
     rows = score(dedupe(rows))
     tokens: set[str] = set()
     for p in pages:

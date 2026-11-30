@@ -56,7 +56,8 @@ def lists(conn: Connection, today: date | None = None) -> list[dict[str, Any]]:
             {
                 **lst,
                 "current": current,
-                "upcoming": upcoming[-1] if upcoming else None,
+                # the next version to take effect (a list that dates its rows has several)
+                "upcoming": upcoming[0] if upcoming else None,
                 "versions": len(docs),
             }
         )

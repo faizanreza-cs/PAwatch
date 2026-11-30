@@ -38,7 +38,8 @@ def _line(c: dict[str, Any]) -> str:
         what += f" ({c['before'] or 'none'} -> {c['after'] or 'none'})"
     when = f"from {c['effective']}" if c["upcoming"] else f"since {c['effective']}"
     check = "" if c["confirmed"] else " [check the source]"
-    return f"{c['payer']} {c['name']}: {c['code']} {what}, {when}{check}. {c['category']}"
+    service = c["category"] or "Listed by code"
+    return f"{c['payer']} {c['name']}: {c['code']} {what}, {when}{check}. {service}"
 
 
 def render(changes: list[dict[str, Any]]) -> tuple[str, str]:

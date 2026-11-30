@@ -61,3 +61,21 @@
   name: Commercial and Medicare services
   title: Participating provider precertification list
   url: https://www.aetna.com/content/dam/aetna/pdfs/aetnacom/healthcare-professionals/2026_Precert_List.pdf
+
+- list_id: cigna
+  payer: Cigna Healthcare
+  product: Commercial and Individual & Family
+  name: Master precertification list
+  title: Master precertification list for health care providers (employer and Individual & Family plans)
+  page: https://www.cigna.com/health-care-providers/coverage-and-claims/precertification
+  match: master-precertification-list-for-providers\.pdf
+  max: 1
+
+- list_id: cigna-removed
+  payer: Cigna Healthcare
+  product: Commercial and Individual & Family
+  title: Codes removed from the master precertification list
+  page: https://www.cigna.com/health-care-providers/coverage-and-claims/precertification
+  match: master-precertification-list-codes-removed-for-providers\.pdf
+  max: 1
+  removals_for: cigna

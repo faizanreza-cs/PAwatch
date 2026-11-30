@@ -131,6 +131,8 @@ def test_a_page_without_header_carries_the_last_columns():
 
 
 def test_code_table_one_code_per_row():
+    # a code's own description names it, except a CPT code's: that is the AMA's descriptor,
+    # never kept (HCPCS Level II descriptions are public)
     head = [(100, [(40, "Code"), (130, "Description"), (380, "Prior authorization required")])]
     pg = page(
         [
@@ -141,7 +143,7 @@ def test_code_table_one_code_per_row():
     )
     rows = parse([pg])
     assert [(r.code, r.category, r.requirement) for r in rows] == [
-        ("70551", "Imaging study", "prior_auth"),
+        ("70551", "", "prior_auth"),
         ("E0601", "Equipment item", "notification"),
     ]
 
@@ -350,3 +352,65 @@ def test_a_row_goes_on_with_its_statements_and_footnotes_on_the_next_page():
         "95801": ("Sleep studies", "prior_auth"),
     }
     assert rows["64590"].note.startswith("Only in Florida.")
+
+
+def test_a_code_table_with_dates_marks_and_no_cpt_descriptions():
+    # Cigna's master list: titles over four lines between two rules, cells centred in ruled
+    # rows ("Revenue Code" over "0161"), descriptions left of their title, dates per row, a
+    # comment under the ACA/IFP title, X marks per plan, and a legend on the title page
+    title = page(
+        [
+            (80, [(65, "Master Precertification List")]),
+            (120, [(65, "December 2026")]),
+            (200, [(65, "* Code may be delegated to EviCore for precertification management.")]),
+        ],
+        width=792,
+    )
+    table = page(
+        [
+            (54, [(460, "ACA/IFP")]),
+            (60, [(302, "Precert"), (382, "Precert"), (462, "Precert"), (640, "Complete/PHS+")]),
+            (
+                66,
+                [
+                    (40, "Code"),
+                    (140, "Code Description"),
+                    (300, "Effective"),
+                    (380, "Removal"),
+                    (460, "Effective"),
+                    (560, "Comments"),
+                    (648, "/Preferred"),
+                    (720, "Basic Standard"),
+                ],
+            ),
+            (72, [(306, "Date"), (386, "Date"), (466, "Date")]),
+            (87, [(40, "Revenue Code")]),
+            (94, [(100, "Room and board"), (300, "7/1/2022"), (640, "X")]),
+            (101, [(40, "0161")]),
+            (115, [(100, "Procedure words")]),
+            (121, [(40, "48160*"), (300, "1/1/2009"), (380, "12/29/2026"), (640, "X"), (720, "X")]),
+            (127, [(100, "more procedure words")]),
+            (141, [(40, "0571T"), (100, "Another procedure"), (300, "10/17/2025")]),
+            (147, [(380, "12/31/2026"), (460, "1/1/2026"), (505, "Code deleted 12/31/2026")]),
+            (
+                167,
+                [(40, "J0896"), (100, "Injection, luspatercept-aamt, 0.25 mg"), (300, "7/1/2020")],
+            ),
+        ],
+        number=2,
+        rules=[52, 84, 110, 136, 162, 188],
+        width=792,
+    )
+    rows = {r.code: r for r in parse([title, table])}
+    assert {c: (r.kind, r.category, r.starts, r.ends) for c, r in rows.items()} == {
+        "0161": ("revenue", "", "2022-07-01", None),
+        "48160": ("cpt", "", "2009-01-01", "2026-12-29"),
+        "0571T": ("cpt_letter", "", "2025-10-17", "2026-12-31"),
+        "J0896": ("hcpcs", "Injection, luspatercept-aamt, 0.25 mg", "2020-07-01", None),
+    }
+    assert "procedure" not in " ".join(r.evidence + r.note for r in rows.values()).lower()
+    assert "Room" not in rows["0161"].evidence
+    assert rows["48160"].vendor == "eviCore"
+    assert rows["48160"].note.endswith("Plans: Complete/PHS+ /Preferred, Basic Standard")
+    assert "Code deleted 12/31/2026" in rows["0571T"].note
+    assert "ACA/IFP Precert Effective Date: 1/1/2026" in rows["0571T"].note

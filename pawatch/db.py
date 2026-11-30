@@ -83,6 +83,8 @@ requirements = Table(
     Column("confidence", Float, nullable=False),
     Column("accepted", Boolean, nullable=False),
     Column("reasons", Text, nullable=False, default=""),
+    Column("starts", String(10)),  # the row's own dates, where the list gives them
+    Column("ends", String(10)),
 )  # fmt: skip
 
 changes = Table(

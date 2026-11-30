@@ -21,7 +21,7 @@
 <tbody>{% for x in rows %}
 <tr><td data-label="Code" class="code">{{ x.code }}{% if x.code_end %}-{{ x.code_end }}{% endif %}</td><td data-label="Plan">{{ x.payer }}<br><span class="muted">{{ x.name }}</span></td>
 <td data-label="Requirement"><span class="tag {{ x.requirement }}">{{ x.requirement.replace('_', ' ') }}</span>{% if x.vendor %} <span class="tag vendor">{{ x.vendor }}</span>{% endif %}</td>
-<td data-label="Service" class="svc">{{ x.category }}</td><td data-label="Source"><a href="{{ x.url }}#page={{ x.page }}" target="_blank" rel="noopener">{{ x.effective }}, page {{ x.page }}</a></td></tr>
+<td data-label="Service" class="svc">{{ x.category or "Listed by code" }}</td><td data-label="Source"><a href="{{ x.url }}#page={{ x.page }}" target="_blank" rel="noopener">{{ x.effective }}, page {{ x.page }}</a></td></tr>
 {% else %}<tr><td colspan="5" class="muted">None of your codes is on a tracked list right now.</td></tr>{% endfor %}
 </tbody></table>
 {% endif %}

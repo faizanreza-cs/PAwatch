@@ -25,7 +25,7 @@ def inspect(path: str | Path, page_numbers: list[int], width: int = 44) -> list[
         lines = [ln for ln in page.lines if not layout._boilerplate(ln)]
         lay, start = None, 0
         for i in range(len(lines)):
-            found = layout.header(lines, i, page.width)
+            found = layout.header(lines, i, page.width, 0, page.rules)
             if found:
                 lay, start = found[0], found[1] + 1
                 break

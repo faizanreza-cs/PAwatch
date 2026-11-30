@@ -21,7 +21,7 @@ before it takes effect.
 
 ## What it found
 
-From the lists three national payers published by 30 November 2026 (13 versions, 6 lists):
+From the lists four national payers published by 30 November 2026 (15 versions of 7 lists):
 
 | List | Versions read | Codes in the latest | Changes found |
 |---|---|---|---|
@@ -30,23 +30,27 @@ From the lists three national payers published by 30 November 2026 (13 versions,
 | UnitedHealthcare Individual & Family (exchange) | 1 Sep, 1 Oct, 1 Nov 2026 | 2,516 | 25 added and 816 removed (536 of them the outpatient-hospital site-of-service list) |
 | Humana Medicare Advantage, services | 1 Jul 2026, **1 Jan 2027** | 2,652 | **28 added from 1 January 2027** (peripheral revascularization, emerging technology, BiPAP, a genetic test) |
 | Humana Medicare Advantage, drugs | 1 Jul 2026, **1 Jan 2027** | 414 | 29 removed from 1 January 2027 |
+| Cigna, employer and Individual & Family plans | 1 Jul, **1 Dec 2026** | 2,280 | 36 added from 1 Oct and 6 removed on 25–30 Sep 2026; **118 to be removed on 29 and 31 Dec 2026** (20 of them CPT codes deleted at year end); 3 newly marked as delegated to EviCore |
 | Aetna, commercial and Medicare | updated 1 Dec 2026 | 585 | (one version so far) |
 
 - **Accuracy, checked by eye:** 60 rows drawn at random from each list's latest version were
-  checked against their page. All 360 have the right code, service and requirement (prior
-  authorization, notification or site-of-service review). Notes reach the codes they are about:
+  checked against their page. All 420 have the right code, service and requirement (prior
+  authorization, notification or site-of-service review); Cigna's also have the right dates and
+  plan marks. Notes reach the codes they are about:
   Humana's "Augmentative and alternative communication devices – Notification Required" applies
   to those devices, not to the rest of the DME row, and UnitedHealthcare's "\*SOS applies" to the
   codes printed with "\*", even when the note is on the next page. In 4 rows of Humana's drug
   list the drug name picks up a word from the row below.
-- **Changes, checked twice:** each of the 1,786 codes added or removed is confirmed by a second
+- **Changes, checked twice:** each of the 1,946 codes added or removed is confirmed by a second
   test, independent of how the tables were read: an added code appears nowhere in the earlier
-  version's text, and a removed one nowhere in the later one's. The other 10 changes (a code that
-  moved to another group of its row, or is newly listed under a second service) were checked by
-  eye in both versions. Humana marks new requirements with "\*"; every code PAwatch finds added
+  version's text, and a removed one nowhere in the later one's, unless the list prints a date
+  that says why (Cigna dates every row). Cigna's 6 past removals all appear in its own list of
+  removed codes, with the dates shown. The other 13 changes (a code that moved to another group
+  of its row, is newly listed under a second service, or newly marked for a vendor) were checked
+  by eye in both versions. Humana marks new requirements with "\*"; every code PAwatch finds added
   to its 2027 list carries that mark.
 - **Speed:** a run that finds nothing new rebuilds everything from the database in under a
-  second; reading a new 30 to 40-page list takes 3 to 7 seconds.
+  second; reading a new 30 to 100-page list takes 3 to 13 seconds.
 
 ## How a list becomes rows
 
@@ -70,18 +74,24 @@ From the lists three national payers published by 30 November 2026 (13 versions,
    on the next page too when it ends a page. A footnote applies to the codes printed with its
    mark. What a row says once (its vendor, the requirement on its first line) reaches its codes
    on later pages, under "(cont.)".
-5. **Score.** Each row starts at 1.0 and loses confidence for named reasons (a code inside a
+5. **Read a code table.** A list that prints one code per row (Cigna's) is read row by row
+   between its rules, with the row's dates: precertification from, removed from, a later date
+   for Individual & Family plans, and the plans marked X. A list that dates its rows is also
+   the list as of each date it gives, so a removal scheduled for 29 December is an upcoming
+   change today.
+6. **Score.** Each row starts at 1.0 and loses confidence for named reasons (a code inside a
    sentence, a row with no service name, a code listed as both required and not); rows under
    0.75 wait for review.
-6. **Compare versions.** Codes added and removed, requirements and vendors that move; a code
+7. **Compare versions.** Codes added and removed, requirements and vendors that move; a code
    inside a range the other version prints isn't a change. Lists posted ahead of their date
    give upcoming changes.
 
 ## The service
 
-- **Every morning:** download new versions politely (robots.txt, one request per second per
-  host, a User-Agent that names the project), keep every file by content, read only what's new,
-  compare, and email each customer the changes to their codes, once.
+- **Every morning:** download new versions politely (robots.txt, read as RFC 9309 reads it, so
+  the longest matching rule wins; one request per second per host; a User-Agent that names the
+  project), keep every file by content, read only what's new, compare, and email each customer
+  the changes to their codes, once.
 - **The web app:** look up any code across every plan, now and in the next list; a watchlist of
   your codes and ranges, the changes to them (upcoming first), a CSV export. Sign-in is an
   emailed link that works once for 15 minutes; no passwords.
@@ -110,8 +120,9 @@ make eval                                         # the synthetic corpus and its
 
 ## Tests
 
-**36 offline tests:** codes and ranges, tables built by hand from the real layouts and their
-traps, effective dates, scoring, change detection, the downloader against a fake payer site,
+**40 offline tests:** codes and ranges, tables built by hand from the real layouts and their
+traps, effective dates, scoring, change detection and dated rows, robots.txt rules, the
+downloader against a fake payer site,
 the build into a database, and the web app end to end (sign-in links that work once, forms
 that need their token, plan limits, API keys, the Stripe webhook's signature and replays,
 digests sent once).
@@ -126,7 +137,9 @@ by the audits above.
 
 CPT® is a registered trademark of the American Medical Association. PAwatch reads codes as
 payers publish them and stores no CPT descriptors; rows carry the payer's own service name and
-a link to the page. The AMA licenses commercial use of the CPT code set.
+a link to the page. Cigna's list prints each code's CPT description: PAwatch keeps none of them
+(nor revenue code names), and shows those rows as "Listed by code" with the page; HCPCS Level
+II descriptions, which CMS publishes, are kept. The AMA licenses commercial use of the CPT code set.
 
 ## License
 

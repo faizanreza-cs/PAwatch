@@ -25,7 +25,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urljoin, urlparse
-from urllib.robotparser import RobotFileParser
 
 import httpx
 import yaml
@@ -58,30 +57,73 @@ class Fetched:
     detail: str = ""
 
 
+class Robots:
+    """A site's robots.txt, read as RFC 9309 and Google read it: the group for our product name,
+    else "*"; among the rules that match a path, the longest rule wins, and Allow wins a tie.
+    (Python's own parser differs by version: 3.13 lets "Disallow: /sites*" beat a longer
+    "Allow: /sites/default/files/", because it counts the characters the wildcard matched.)"""
+
+    def __init__(self, text: str, agent: str = USER_AGENT) -> None:
+        token = agent.split("/")[0].lower()
+        groups: list[tuple[list[str], list[tuple[bool, str]]]] = []
+        agents: list[str] = []
+        rules: list[tuple[bool, str]] = []
+        for raw in text.splitlines():
+            line = raw.split("#", 1)[0].strip()
+            key, _, value = line.partition(":")
+            key, value = key.strip().lower(), value.strip()
+            if key == "user-agent":
+                if rules:  # a new group starts
+                    groups.append((agents, rules))
+                    agents, rules = [], []
+                agents.append(value.lower())
+            elif key in ("allow", "disallow") and agents and value:
+                rules.append((key == "allow", value))  # ("Disallow:" alone allows everything)
+        if agents:
+            groups.append((agents, rules))
+        mine = [r for a, r in groups if any(x != "*" and x in token for x in a)]
+        anyone = [r for a, r in groups if "*" in a]
+        self.rules = [x for r in (mine or anyone) for x in r]
+
+    def allowed(self, url: str) -> bool:
+        p = urlparse(url)
+        path = (p.path or "/") + (f"?{p.query}" if p.query else "")
+        if path == "/robots.txt":
+            return True
+        best, allow = -1, True
+        for allows, rule in self.rules:
+            if _matches(rule, path) and (len(rule) > best or (len(rule) == best and allows)):
+                best, allow = len(rule), allows
+        return allow
+
+
+def _matches(rule: str, path: str) -> bool:
+    """A robots.txt path rule: a prefix, with "*" for any characters and "$" for the end."""
+    anchored = rule.endswith("$")
+    body = re.escape(rule.rstrip("$")).replace(r"\*", ".*")
+    return re.match(body + ("$" if anchored else ""), unquote(path)) is not None
+
+
 class Politeness:
     """robots.txt and one request per second per host."""
 
     def __init__(self, client: httpx.Client, delay: float = 1.0) -> None:
         self.client, self.delay = client, delay
-        self._robots: dict[str, RobotFileParser | None] = {}
+        self._robots: dict[str, Robots | None] = {}
         self._last: dict[str, float] = {}
 
     def allowed(self, url: str) -> bool:
         p = urlparse(url)
         host = f"{p.scheme}://{p.netloc}"
         if host not in self._robots:
-            rp: RobotFileParser | None = RobotFileParser()
             try:
                 r = self.get(host + "/robots.txt")
-                if r.status_code == 200 and rp is not None:
-                    rp.parse(r.text.splitlines())
-                else:
-                    rp = None  # no robots.txt: nothing is disallowed
+                # no robots.txt (or an error page): nothing is disallowed
+                self._robots[host] = Robots(r.text) if r.status_code == 200 else None
             except httpx.HTTPError:
-                rp = None
-            self._robots[host] = rp
-        rp = self._robots[host]
-        return rp is None or rp.can_fetch(USER_AGENT, url)
+                self._robots[host] = None
+        robots = self._robots[host]
+        return robots is None or robots.allowed(url)
 
     def get(self, url: str, **kw: Any) -> httpx.Response:
         host = urlparse(url).netloc

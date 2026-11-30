@@ -17,7 +17,8 @@
     {% else %}{% for x in v.rows %}
       <div class="req"><span class="tag {{ x.requirement }}">{{ {'prior_auth':'Prior authorization','notification':'Notification','site_of_service':'Site of service','exempt':'Not required'}[x.requirement] }}</span>
       {% if x.vendor %}<span class="tag vendor">{{ x.vendor }}</span>{% endif %}
-      <div class="svc">{{ x.category }}{% if x.detail %} · <span class="muted">{{ x.detail[:140] }}</span>{% endif %}</div>
+      <div class="svc">{{ x.category or "Listed by code (the list prints the code's own description, not shown)" }}{% if x.detail %} · <span class="muted">{{ x.detail[:140] }}</span>{% endif %}</div>
+      {% if x.ends %}<div class="muted">The list removes it from {{ x.ends }}</div>{% endif %}
       <a href="{{ v.doc.url }}#page={{ x.page }}" target="_blank" rel="noopener">{{ v.doc.effective }}, page {{ x.page }}</a>{% if not x.accepted %} <span class="tag warn">check</span>{% endif %}</div>
     {% endfor %}{% endif %}</td>
   {% endfor %}

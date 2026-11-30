@@ -49,7 +49,18 @@ _ROLES: list[tuple[str, str]] = [
         r"(prior auth(orization)?|pa|auth(orization)?|precert(ification)?|"
         r"notification)( required)?\??|requirement( type)?|auth type",
     ),
-    ("effective", r"effective( dates?| as of)?|dates? effective|start date"),
+    # "Effective date", "Precert Effective Date", "ACA/IFP Precert Effective Date" (the first is
+    # the row's; another, for a product, is kept as a titled note)
+    (
+        "effective",
+        r"([a-z/&+-]+ )?((precert(ification)?|prior auth(orization)?|pa|authorization) )?"
+        r"effective( dates?| as of)?|dates? effective|start date",
+    ),
+    (
+        "removal",
+        r"((precert(ification)?|prior auth(orization)?|pa) )?(removal|end|termination)"
+        r" dates?",
+    ),  # fmt: skip
 ]
 _CODES_TITLE = re.compile(r"\b(codes?|cpt|hcpcs)\b")
 _NOT_CODES = re.compile(r"\b(diagnosis|icd|zip|group|plan|contract|phone)\b")
@@ -161,19 +172,27 @@ class Layout:
         return any(c.role == r for c in self.columns)
 
 
-def header(lines: list[Line], i: int, width: float,
-           floor: int = 0) -> tuple[Layout, int] | None:  # fmt: skip
+def header(lines: list[Line], i: int, width: float, floor: int = 0,
+           rules: list[float] | None = None) -> tuple[Layout, int] | None:  # fmt: skip
     """The layout a header starting at ``lines[i]`` defines, and the index of its last line.
     ``floor``: lines before it belong to an earlier header and can't be part of this one (a
-    sentence in the codes column, "...CPT codes or", would otherwise join its last line)."""
+    sentence in the codes column, "...CPT codes or", would otherwise join its last line).
+    ``rules``: in a ruled table, every line between the rules above and below the header is
+    part of it, however its titles are aligned (Cigna's eight titles over five lines)."""
     base = lines[i]
     titled = [p for p in base.phrases if len(p.text.split()) <= 10 and role(p.text) == "codes"]
     if not titled or codes_mod.find(base.text):
         return None
     band = [base]
+    above = [r for r in rules or [] if r <= base.top + 2]
+    below = [r for r in rules or [] if r > base.top + 4]
+    if above and below and min(below) - max(above) <= 60:
+        lo, hi = max(above) - 2, min(below) - 2.5  # (a row starting at the rule is body)
+        band += [ln for j, ln in enumerate(lines) if j != i and j >= floor
+                 and lo <= ln.top < hi and not codes_mod.find(ln.text)]  # fmt: skip
     for j in range(max(floor, i - 2), min(len(lines), i + 3)):
         ln = lines[j]
-        if j == i or abs(ln.top - base.top) > 20 or codes_mod.find(ln.text):
+        if j == i or ln in band or abs(ln.top - base.top) > 20 or codes_mod.find(ln.text):
             continue
         xs = [p.x0 for b in band for p in b.phrases]
         titles = [p for b in band for p in b.phrases]
@@ -204,13 +223,35 @@ def header(lines: list[Line], i: int, width: float,
         for col in cols:
             if col.role == "description":  # "Code | Description | PA required": one per row
                 col.role = "category"
+    for col in [c for c in cols if c.role == "effective"][1:]:
+        col.role = "aside"  # "ACA/IFP Precert Effective Date": a date for one product
     for k, col in enumerate(cols):
         col.x0 = 0.0 if k == 0 else col.x0 - GUTTER
         col.x1 = cols[k + 1].x0 - GUTTER if k + 1 < len(cols) else width + 1
     last = max(lines.index(b) for b in band)
     layout = Layout(cols)
     _fit_codes(layout, lines[last + 1 : last + 60])
+    _fit_after_codes(layout, lines[last + 1 : last + 60])
     return layout, last
+
+
+def _fit_after_codes(layout: Layout, body: list[Line]) -> None:
+    """A code table whose second column starts left of its title ("Code Description" at 187,
+    the descriptions at 113, right after the codes): the column starts where its text starts, on
+    three lines or more, right of where the codes start. Otherwise a description's first words
+    would be read as part of the code ("Revenue Code Radiology-Therapeutic ... 0333*")."""
+    if not layout.code_first or len(layout.columns) < 2:
+        return
+    first, second = layout.columns[0], layout.columns[1]
+    coded = [w.x0 for ln in body for w in ln.words
+             if w.x0 < second.x0 and codes_mod.kind_of(codes_mod._split(w.text)[0])]  # fmt: skip
+    if not coded:
+        return
+    starts = [p.x0 for ln in body for p in ln.phrases
+              if min(coded) + 15 < p.x0 < second.x0 and not codes_mod.find(p.text)]  # fmt: skip
+    left = next((x for x in sorted(starts) if sum(abs(y - x) <= 5 for y in starts) >= 3), None)
+    if left is not None:
+        first.x1 = second.x0 = left - 3
 
 
 def _centred(p: Phrase, titles: list[Phrase]) -> bool:
@@ -257,7 +298,9 @@ class Cells:
 def split(line: Line, layout: Layout) -> Cells:
     parts: dict[str, list[Word]] = {}
     for w in line.words:
-        parts.setdefault(layout.column_of(w.x0).role, []).append(w)
+        col = layout.column_of(w.x0)
+        key = f"{col.role}:{col.title}" if col.role in ("other", "aside") else col.role
+        parts.setdefault(key, []).append(w)
     text = {r: " ".join(w.text for w in ws) for r, ws in parts.items()}
     return Cells(line, text, line.top, line.bottom)
 
@@ -284,6 +327,8 @@ class Requirement:
     row_id: int = 0  # the table row it belongs to, the same across pages
     stated: bool = False  # the requirement came from a statement next to its codes
     row_kind: str | None = None  # the requirement stated at the top of its row, if any
+    starts: str | None = None  # the row's own dates (Cigna's "Precert Effective Date" and
+    ends: str | None = None  # "Precert Removal Date"): required from ``starts``, until ``ends``
 
 
 @dataclass
@@ -313,6 +358,7 @@ class _State:
     run_kind: tuple[str, bool] | None = None  # the last run's requirement, and if stated
     lead_in: str = ""  # a statement that ends a page, about the codes the next page goes on with
     marks: dict[int, dict[str, str]] = field(default_factory=dict)  # each row's footnotes
+    legend: dict[str, str] = field(default_factory=dict)  # marks the title pages explain
     last: Layout | None = None  # the last header's columns, for pages that go on without one
 
 
@@ -332,6 +378,8 @@ def _full_width(line: Line, layout: Layout) -> bool:
     """A footnote or paragraph across the table, from its first column into the codes column:
     the table ends there. (Text that only spills from a middle column doesn't end it.)"""
     cx = layout.codes.x0
+    if layout.code_first:  # "Code | Description | ...": across the description, into the next
+        cx = layout.columns[2].x0 if len(layout.columns) > 2 else layout.columns[-1].x1
     first_end = layout.columns[0].x1 if len(layout.columns) > 1 else cx
     return any(p.x0 < first_end and p.x1 > cx + 40 and not codes_mod.find(p.text)
                for p in line.phrases)  # fmt: skip
@@ -670,6 +718,141 @@ def _row_requirements(page: Page, body: list[Cells], state: _State, carried: boo
     return out
 
 
+# a code table's own dates, and its comments
+_DATE_CELL = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4}$")
+_DELETED = re.compile(r"\bcode deleted\D{0,12}(\d{1,2}/\d{1,2}/\d{2,4})", re.I)
+_MARKED = re.compile(r"^(x|✓|✔|yes|y)$", re.I)
+_DATED = ("effective", "removal", "aside")
+# codes whose descriptions are another's: the AMA's (CPT) and the NUBC's (revenue codes)
+_DESCRIPTOR_KINDS = {"cpt", "cpt_letter", "revenue"}
+
+
+def _iso(text: str) -> str | None:
+    """ "12/29/2026" (or "12/29/26") as 2026-12-29."""
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})", text.strip(".,;"))
+    if not m:
+        return None
+    mo, d, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    y = y + 2000 if y < 100 else y
+    return f"{y:04d}-{mo:02d}-{d:02d}" if 1 <= mo <= 12 and 1 <= d <= 31 else None
+
+
+def _table_rows(body: list[Cells], rules: list[float], revenue: bool) -> list[list[Cells]]:
+    """A code table's rows. Ruled, a row is the space between two rules that holds a code: its
+    cells may be centred, a description running above and below its code ("Revenue Code" over
+    "0161"). Unruled, a line with a code and the lines after it."""
+
+    def coded(cells: list[Cells]) -> bool:
+        return bool(codes_mod.find(" ".join(c.get("codes") for c in cells), revenue=revenue))
+
+    def by_line(cells: list[Cells]) -> list[list[Cells]]:
+        out: list[list[Cells]] = []
+        for c in cells:
+            if codes_mod.find(c.get("codes"), revenue=revenue) or not out:
+                out.append([c])
+            else:
+                out[-1].append(c)
+        return out
+
+    inner = sorted(r for r in rules if body[0].top - 6 < r < body[-1].bottom)
+    if not inner:
+        return [g for g in by_line(body) if coded(g)]
+    spaces: dict[int, list[Cells]] = {}
+    for c in body:
+        spaces.setdefault(sum(1 for r in inner if r <= c.top + 2), []).append(c)
+    groups: list[list[Cells]] = []
+    for k in sorted(spaces):
+        g = spaces[k]
+        if sum(1 for c in g if codes_mod.find(c.get("codes"), revenue=revenue)) > 1:
+            groups += by_line(g)  # rules every few rows: each code line starts its own
+        elif coded(g) or not groups:
+            groups.append(g)
+        else:
+            groups[-1] += g
+    return [g for g in groups if coded(g)]
+
+
+def _collapse(cells: list[Cells]) -> Cells:
+    """A table row's lines as one: each column's text in reading order. In a date column, words
+    after the dates belong to the comments (Cigna's comments start under the date titles)."""
+    text: dict[str, str] = {}
+    for c in cells:
+        for key, value in c.text.items():
+            if key.split(":")[0] in _DATED:
+                words = value.split()
+                n = 0
+                while n < len(words) and _DATE_CELL.match(words[n].strip(".,;")):
+                    n += 1
+                value = " ".join(words[:n])
+                if words[n:]:
+                    text["notes"] = (text.get("notes", "") + " " + " ".join(words[n:])).strip()
+            if value:
+                text[key] = (text.get(key, "") + " " + value).strip()
+    line = Line([p for c in cells for p in c.line.phrases])
+    return Cells(line, text, cells[0].top, cells[-1].bottom)
+
+
+def _code_table(page: Page, body: list[Cells], state: _State, carried: bool, revenue: bool,
+                layout: Layout) -> list[Requirement]:  # fmt: skip
+    """A table with one code per row ("Code | Code Description | Precert Effective Date |
+    Precert Removal Date | ... | Comments"): each row is one requirement, with its own dates.
+
+    A code's description names its service, except where the description is the code set's
+    own: CPT descriptors are the AMA's and revenue code names the NUBC's, so those rows keep
+    no description at all (HCPCS Level II descriptions are CMS's, and public)."""
+    described = any(c.role == "category" and role(c.title) == "description"
+                    for c in layout.columns)  # fmt: skip
+    out: list[Requirement] = []
+    for group in _table_rows(body, page.rules, revenue):
+        row = _collapse(group)
+        codes_text = row.get("codes")
+        found = codes_mod.find(codes_text, revenue=revenue)
+        if not found:
+            continue
+        state.row_id += 1
+        desc = " ".join(row.get("category").split())
+        notes = row.get("notes")
+        req = row.get("requirement")
+        if _EXEMPT.search(req):
+            kind = "exempt"
+        else:
+            kind = _kind_of_requirement(req) if req.strip() else "prior_auth"
+        dates = {k: v.split() for k, v in row.text.items() if k.split(":")[0] in _DATED}
+        starts = _iso(dates["effective"][0]) if dates.get("effective") else None
+        ends = _iso(dates["removal"][0]) if dates.get("removal") else None
+        if m := _DELETED.search(notes):
+            gone = _iso(m.group(1))
+            ends = min(x for x in (ends, gone) if x) if gone else ends
+        asides = [f"{k.split(':', 1)[1]}: {' '.join(v)}" for k, v in dates.items()
+                  if k.startswith("aside:") and v]  # fmt: skip
+        plans = [k.split(":", 1)[1] for k, v in row.text.items()
+                 if k.startswith("other:") and _MARKED.match(v.strip())]  # fmt: skip
+        own = described and all(c.kind in _DESCRIPTOR_KINDS for c in found)
+        category = "" if own else desc
+        plan_note = f"Plans: {', '.join(plans)}" if plans else ""
+        note = " ".join(x for x in (notes, *asides, plan_note) if x)
+        shown = [
+            codes_text,
+            "" if own else desc,
+            *dates.get("effective", []),
+            *dates.get("removal", []),
+            notes,
+            *asides,
+            " ".join(plans),
+        ]
+        reasons = [] if category or own else ["no service name for this row"]
+        if carried:
+            reasons.append("read under the last page's header")
+        for code in found:
+            out.append(Requirement(
+                page.number, round(row.top, 1), category, "", code.code, code.end, code.kind,
+                code.marker, kind, _vendor(notes), note[:300].strip(), None,
+                " | ".join(x for x in shown if x)[:400], list(reasons), carried, state.row_id,
+                True, None, starts, ends,
+            ))  # fmt: skip
+    return out
+
+
 def _sub_rules(page: Page, layout: Layout | None, top: float, bottom: float) -> list[float]:
     """Rules drawn across the notes and codes columns inside a row: where a list separates the
     subgroups of a service (Humana's "Airway clearance devices", "Augmentative and alternative
@@ -684,7 +867,9 @@ def _sub_rules(page: Page, layout: Layout | None, top: float, bottom: float) -> 
 
 
 def _whole_rows(
-    reqs: list[Requirement], marks_of: dict[int, dict[str, str]] | None = None
+    reqs: list[Requirement],
+    marks_of: dict[int, dict[str, str]] | None = None,
+    legend: dict[str, str] | None = None,
 ) -> list[Requirement]:
     """What a row says once applies to all its codes, also those on another page: the one
     vendor it names ("managed by Cohere"), and the requirement printed on its first line
@@ -705,6 +890,13 @@ def _whole_rows(
         marks = (marks_of or {}).get(rows[0].row_id, {})
         for r in rows:
             said = marks.get(r.marker, "") if r.marker else ""
+            if not said and r.marker and (told := (legend or {}).get(r.marker)):
+                # the document's own legend: "* Code may be delegated to EviCore ... for
+                # certain clients"
+                r.note = (told + " " + r.note).strip()[:300]
+                if not r.vendor and (v := _vendor(told)):
+                    some = re.search(r"\b(certain|some)\b", told, re.I)
+                    r.vendor = f"{v} (some plans)" if some else v
             if said:
                 r.note = (said + " " + r.note).strip()[:300]
                 if r.requirement == "prior_auth" and (_SITE.search(said) or _SOS.search(said)):
@@ -749,7 +941,7 @@ def parse(pages: list[Page], revenue: bool = True) -> list[Requirement]:
         current: list[Line] = []
         floor = 0
         while i < len(lines):
-            found = header(lines, i, page.width, floor)
+            found = header(lines, i, page.width, floor, page.rules)
             if found is not None:
                 if state.layout is not None and current:
                     segments.append((state.layout, current, carried))
@@ -760,6 +952,9 @@ def parse(pages: list[Page], revenue: bool = True) -> list[Requirement]:
                 body_from = i
                 i += 1
                 continue
+            if state.layout is None and state.last is None and (m := _MARK.match(lines[i].text)):
+                # "* Code may be delegated to EviCore ...": a mark the title pages explain
+                state.legend.setdefault(m.group(1), lines[i].text[m.end() :].strip())
             if state.layout is not None:
                 if body_from is None and not current:
                     carried = True  # no header on this page yet: the last page's columns
@@ -777,6 +972,9 @@ def parse(pages: list[Page], revenue: bool = True) -> list[Requirement]:
             if was_carried and not _lines_up(seg, layout):
                 continue
             body = [split(ln, layout) for ln in seg]
+            if layout.code_first and not page.sheet:
+                out += _code_table(page, body, state, was_carried, revenue, layout)
+                continue
             code_lines = {k for k, c in enumerate(body) if codes_mod.find(c.get("codes"))}
             starts, continued = _row_starts(
                 body, code_lines, page.rules, page.sheet, layout.code_first
@@ -787,18 +985,22 @@ def parse(pages: list[Page], revenue: bool = True) -> list[Requirement]:
                     out += _row_requirements(
                         page, body[s:e], state, was_carried, revenue, continued and n == 0, layout
                     )
-    return _whole_rows(out, state.marks)
+    return _whole_rows(out, state.marks, state.legend)
 
 
 def _as_fitted(layout: Layout, last: Layout | None) -> Layout:
-    """The header every page repeats keeps the codes column an earlier page fitted to its codes,
-    on a page with too few runs of codes (diagnosis codes, a footnote) to fit it again."""
+    """The header every page repeats keeps the columns an earlier page fitted to its text (the
+    codes column, a description column), on a page with too few lines to fit them again."""
     same = last is not None and [(c.role, c.title) for c in last.columns] == [
         (c.role, c.title) for c in layout.columns
     ]
-    if same and last is not None and last.codes.x0 < layout.codes.x0:
-        return Layout([replace(c) for c in last.columns])
-    return layout
+    if not same or last is None:
+        return layout
+    cols = [replace(c) for c in layout.columns]
+    for k in range(1, len(cols)):
+        cols[k].x0 = min(cols[k].x0, last.columns[k].x0)
+        cols[k - 1].x1 = cols[k].x0
+    return Layout(cols)
 
 
 def _lines_up(seg: list[Line], layout: Layout) -> bool:

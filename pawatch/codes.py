@@ -103,6 +103,14 @@ def find(text: str, revenue: bool = False) -> list[Code]:
     while i < len(tokens):
         raw = tokens[i]
         t, marker = _split(raw)
+        # "Revenue Code 0161": one revenue code, named as such
+        if (revenue and t.lower() == "revenue" and i + 2 < len(tokens)
+                and _split(tokens[i + 1])[0].lower() in ("code", "codes")):  # fmt: skip
+            r, mark = _split(tokens[i + 2])
+            if _REVENUE.fullmatch(r):
+                out.append(Code(r.zfill(4), "revenue", None, mark))
+                i += 3
+                continue
         # "27130-27134" in one token
         for d in _DASHES:
             if d in t and t.count(d) == 1:

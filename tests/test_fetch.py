@@ -4,7 +4,7 @@ import json
 
 import httpx
 
-from pawatch.fetch import fetch, hint, links
+from pawatch.fetch import Robots, fetch, hint, links
 
 PDF = b"%PDF-1.7\n" + b"x" * 100
 SCRIPT = (
@@ -68,3 +68,19 @@ def test_fetch_keeps_the_newest_versions_and_asks_before_downloading_again(tmp_p
     assert {r.status for r in second if r.list_id == "demo"} == {"not_modified"}
     ledger = [json.loads(x) for x in (tmp_path / "a" / "ledger.jsonl").read_text().splitlines()]
     assert len(ledger) == 6
+
+
+def test_robots_the_longest_rule_wins():
+    # cigna.com: "Allow: /sites/default/files/" is longer than "Disallow: /sites*", so the PDFs
+    # under it may be downloaded (as RFC 9309 and Google read it), but nothing else under /sites
+    robots = Robots(
+        "User-agent: *\nAllow: /core/*.css$\nDisallow: /core/\nAllow: /sites/default/files/\n"
+        "Disallow: /sites*\nDisallow: /search*\n\nUser-agent: otherbot\nDisallow: /\n"
+    )
+    assert robots.allowed("https://x.org/sites/default/files/docs/b2/list.pdf")
+    assert not robots.allowed("https://x.org/sites/other.pdf")
+    assert robots.allowed("https://x.org/core/a.css")
+    assert not robots.allowed("https://x.org/core/a.css.map")
+    assert not robots.allowed("https://x.org/search?q=prior")
+    assert robots.allowed("https://x.org/providers/precertification")
+    assert not Robots("User-agent: pawatch\nDisallow: /\n").allowed("https://x.org/a.pdf")

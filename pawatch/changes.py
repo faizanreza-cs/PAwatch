@@ -74,17 +74,37 @@ def _first(rows: list[Row]) -> Row:
     return min(rows, key=lambda r: (r.page, r.y))
 
 
-def compare(a: DocResult, b: DocResult, list_id: str, today: date | None = None) -> list[Change]:
-    """Changes from version ``a`` to the next version ``b`` of one list."""
+def _dated(doc: DocResult, code: str, starting: bool) -> str | None:
+    """The date the list itself prints for a code that it lists but that isn't in effect on the
+    version's date: when it starts (``starting``) or when it ended."""
+    starts, ends = doc.printed.get(code, (None, None))
+    day = doc.effective or ""
+    if starting and starts and starts > day:
+        return starts
+    if not starting and ends and ends <= day:
+        return ends
+    return None
+
+
+def compare(a: DocResult, b: DocResult, list_id: str, today: date | None = None,
+            removed_on: dict[str, str] | None = None) -> list[Change]:  # fmt: skip
+    """Changes from version ``a`` to the next version ``b`` of one list.
+
+    Each added or removed code is checked a second way, apart from how the tables were read: an
+    added code must not appear in the old version's text, nor a removed one in the new
+    version's, unless the list prints a date that says why (a code listed with a later start, or
+    with a removal date already passed). A change takes the date the list prints for it, when it
+    prints one, or that the payer's list of removed codes gives (``removed_on``)."""
     today = today or date.today()
     ra, rb = _required(a), _required(b)
-    upcoming = bool(b.effective) and b.effective > today.isoformat()  # type: ignore[operator]
     out: list[Change] = []
 
     def add(code: str, kind: str, before: str | None, after: str | None, row: Row,
-            ok: bool, reasons: list[str]) -> None:  # fmt: skip
+            ok: bool, reasons: list[str], when: str | None = None) -> None:  # fmt: skip
+        day = when or b.effective
+        upcoming = bool(day) and day > today.isoformat()  # type: ignore[operator]
         out.append(Change(list_id, code, kind, before, after, row.category, a.doc_id,
-                          b.doc_id, b.effective, upcoming, ok and not reasons, row.page,
+                          b.doc_id, day, upcoming, ok and not reasons, row.page,
                           reasons))  # fmt: skip
 
     for code in sorted(set(rb) - set(ra)):
@@ -94,9 +114,14 @@ def compare(a: DocResult, b: DocResult, list_id: str, today: date | None = None)
         reasons = []
         if not all(r.accepted for r in rb[code]):
             reasons.append("its row in the new list waits for review")
-        if code.split("-")[0] in a.tokens:
+        dated = _dated(a, code, starting=True)
+        if code.split("-")[0] in a.tokens and not dated:
             reasons.append("the code also appears in the old list's text")
-        add(code, "added", None, row.requirement, row, True, reasons)
+        when = dated if dated and dated <= (b.effective or "") else None
+        starts = b.printed.get(code, (None, None))[0]
+        if when is None and starts and (a.effective or "") < starts <= (b.effective or ""):
+            when = starts  # the new list says when it began
+        add(code, "added", None, row.requirement, row, True, reasons, when)
     for code in sorted(set(ra) - set(rb)):
         if _inside(code, _ranges(rb), set(rb)):
             continue
@@ -104,9 +129,14 @@ def compare(a: DocResult, b: DocResult, list_id: str, today: date | None = None)
         reasons = []
         if not all(r.accepted for r in ra[code]):
             reasons.append("its row in the old list waited for review")
-        if code.split("-")[0] in b.tokens:
+        dated = _dated(b, code, starting=False)
+        if code.split("-")[0] in b.tokens and not dated:
             reasons.append("the code still appears in the new list's text")
-        add(code, "removed", row.requirement, None, row, True, reasons)
+        when = dated if dated and dated > (a.effective or "") else None
+        for ends in (a.printed.get(code, (None, None))[1], (removed_on or {}).get(code)):
+            if when is None and ends and (a.effective or "") < ends <= (b.effective or ""):
+                when = ends  # the old list said when it would end, or the removed-codes list
+        add(code, "removed", row.requirement, None, row, True, reasons, when)
     for code in sorted(set(ra) & set(rb)):
         before = sorted({r.requirement for r in ra[code]})
         after = sorted({r.requirement for r in rb[code]})
@@ -123,10 +153,11 @@ def compare(a: DocResult, b: DocResult, list_id: str, today: date | None = None)
     return out
 
 
-def history(versions: list[DocResult], list_id: str, today: date | None = None) -> list[Change]:
+def history(versions: list[DocResult], list_id: str, today: date | None = None,
+            removed_on: dict[str, str] | None = None) -> list[Change]:  # fmt: skip
     """Changes between each version of one list and the next, by effective date."""
     ordered = sorted(versions, key=lambda d: (d.effective or "", d.doc_id))
     out: list[Change] = []
     for a, b in zip(ordered, ordered[1:], strict=False):
-        out += compare(a, b, list_id, today)
+        out += compare(a, b, list_id, today, removed_on)
     return out

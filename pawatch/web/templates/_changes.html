@@ -9,7 +9,7 @@
   <td data-label="Code" class="code">{{ c.code }}</td>
   <td data-label="Change">{% if c.change == 'added' %}Needs prior authorization{% elif c.change == 'removed' %}No longer listed{% elif c.change == 'requirement' %}{{ c.before }} → {{ c.after }}{% else %}Vendor: {{ c.before or 'none' }} → {{ c.after or 'none' }}{% endif %}
     {% if not c.confirmed %}<br><span class="tag warn" title="{{ c.reasons }}">check the source</span>{% endif %}</td>
-  <td data-label="Service" class="svc">{{ c.category }}</td>
+  <td data-label="Service" class="svc">{{ c.category or "Listed by code" }}</td>
   <td data-label="Source"><a href="{{ c.url }}#page={{ c.page }}" rel="noopener" target="_blank">page {{ c.page }}</a></td>
 </tr>
 {% endfor %}
