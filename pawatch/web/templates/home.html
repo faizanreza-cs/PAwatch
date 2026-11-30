@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Prior authorization lists, tracked{% endblock %}
+{% block main %}
+<section class="hero">
+  <p class="eyebrow">Prior authorization, tracked</p>
+  <h1>Know which of your codes need prior authorization, <span class="accent">and the day that changes.</span></h1>
+  <p class="lede">PAwatch reads health plans' published prior authorization lists, keeps every version, and tells you what changes for the codes you bill, before it takes effect. Every answer links to the page that says it.</p>
+  {% include "_search.html" %}
+</section>
+<section>
+  <h2>Coming up</h2>
+  <p class="muted">{{ upcoming_total }} changes posted ahead of their effective date{% if upcoming_total > upcoming|length %}; the latest {{ upcoming|length }} below{% endif %}.</p>
+  {% with changes=upcoming %}{% include "_changes.html" %}{% endwith %}
+</section>
+<section>
+  <h2>Lists tracked</h2>
+  <ul class="cards">
+  {% for x in lists %}
+    <li><a href="/lists/{{ x.list_id }}"><strong>{{ x.payer }}</strong> {{ x.name }}</a>
+      <span class="muted">{% if x.current %}in effect since {{ x.current.effective }}{% endif %}{% if x.upcoming %}; next from {{ x.upcoming.effective }}{% endif %}</span></li>
+  {% endfor %}
+  </ul>
+  <p><a class="pill" href="/signin">Watch your codes</a> <a href="/pricing">Pricing</a></p>
+</section>
+{% endblock %}

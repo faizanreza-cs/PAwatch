@@ -1,0 +1,20 @@
+{% if changes %}
+<table class="grid">
+<thead><tr><th>When</th><th>Plan</th><th>Code</th><th>Change</th><th>Service</th><th>Source</th></tr></thead>
+<tbody>
+{% for c in changes %}
+<tr class="{{ 'up' if c.upcoming }}">
+  <td data-label="When">{% if c.upcoming %}<span class="tag up">From {{ c.effective }}</span>{% else %}{{ c.effective }}{% endif %}</td>
+  <td data-label="Plan">{{ c.payer }}<br><span class="muted">{{ c.name }}</span></td>
+  <td data-label="Code" class="code">{{ c.code }}</td>
+  <td data-label="Change">{% if c.change == 'added' %}Needs prior authorization{% elif c.change == 'removed' %}No longer listed{% elif c.change == 'requirement' %}{{ c.before }} → {{ c.after }}{% else %}Vendor: {{ c.before or 'none' }} → {{ c.after or 'none' }}{% endif %}
+    {% if not c.confirmed %}<br><span class="tag warn" title="{{ c.reasons }}">check the source</span>{% endif %}</td>
+  <td data-label="Service" class="svc">{{ c.category }}</td>
+  <td data-label="Source"><a href="{{ c.url }}#page={{ c.page }}" rel="noopener" target="_blank">page {{ c.page }}</a></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="muted">No changes yet.</p>
+{% endif %}

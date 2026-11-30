@@ -13,6 +13,7 @@
 - list_id: uhc-ma
   payer: UnitedHealthcare
   product: Medicare Advantage
+  name: Medicare Advantage services
   title: Medicare Advantage and Dual Complete prior authorization requirements
   page: https://www.uhcprovider.com/en/prior-auth-advance-notification/adv-notification-plan-reqs.html
   match: Med-Adv-Dual-Eff
@@ -21,6 +22,7 @@
 - list_id: humana-ma
   payer: Humana
   product: Medicare Advantage
+  name: Medicare Advantage services
   title: Medicare Advantage and D-SNP prior authorization and notification list
   page: https://provider.humana.com/coverage-claims/prior-authorizations/prior-authorization-lists
   match: "Medicare and DSNP Prior Authorization and Notification List"
@@ -29,6 +31,7 @@
 - list_id: humana-ma-drugs
   payer: Humana
   product: Medicare Advantage
+  name: Medicare Advantage drugs
   title: Medicare Advantage and D-SNP medication prior authorization list (drugs billed with HCPCS codes)
   page: https://provider.humana.com/coverage-claims/prior-authorizations/prior-authorization-lists
   match: '/(July )?20\d\d Medicare Prior Authorization List'
@@ -37,5 +40,6 @@
 - list_id: aetna-precert
   payer: Aetna
   product: Commercial and Medicare
+  name: Commercial and Medicare services
   title: Participating provider precertification list
   url: https://www.aetna.com/content/dam/aetna/pdfs/aetnacom/healthcare-professionals/2026_Precert_List.pdf

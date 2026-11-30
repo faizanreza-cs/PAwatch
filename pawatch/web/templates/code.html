@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ code or 'Look up a code' }}{% endblock %}
+{% block main %}
+{% include "_search.html" %}
+{% if code %}
+<h1 class="code">{{ code }}</h1>
+<table class="grid">
+<thead><tr><th>Plan</th><th>In effect</th><th>Coming</th></tr></thead>
+<tbody>
+{% for r in results %}
+<tr>
+  <td data-label="Plan"><a href="/lists/{{ r.list.list_id }}">{{ r.list.payer }}</a><br><span class="muted">{{ r.list.name }}</span></td>
+  {% for slot in ('now', 'next') %}
+  <td data-label="{{ 'In effect' if slot == 'now' else 'Coming' }}">{% set v = r[slot] %}
+    {% if v is none %}<span class="muted">{% if slot == 'next' %}no newer list posted{% else %}-{% endif %}</span>
+    {% elif not v.rows %}Not listed <span class="muted">({{ v.doc.effective }})</span>
+    {% else %}{% for x in v.rows %}
+      <div class="req"><span class="tag {{ x.requirement }}">{{ {'prior_auth':'Prior authorization','notification':'Notification','site_of_service':'Site of service','exempt':'Not required'}[x.requirement] }}</span>
+      {% if x.vendor %}<span class="tag vendor">{{ x.vendor }}</span>{% endif %}
+      <div class="svc">{{ x.category }}{% if x.detail %} · <span class="muted">{{ x.detail[:140] }}</span>{% endif %}</div>
+      <a href="{{ v.doc.url }}#page={{ x.page }}" target="_blank" rel="noopener">{{ v.doc.effective }}, page {{ x.page }}</a>{% if not x.accepted %} <span class="tag warn">check</span>{% endif %}</div>
+    {% endfor %}{% endif %}</td>
+  {% endfor %}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<h2>Changes for {{ code }}</h2>
+{% include "_changes.html" %}
+{% endif %}
+{% endblock %}

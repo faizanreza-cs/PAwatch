@@ -32,6 +32,7 @@ lists = Table(
     Column("list_id", String(80), primary_key=True),
     Column("payer", String(120), nullable=False),
     Column("product", String(120), nullable=False),
+    Column("name", String(120), nullable=False, default=""),  # short: "Medicare Advantage drugs"
     Column("title", Text, nullable=False),
     Column("source", Text, nullable=False),  # the page or file address
 )  # fmt: skip
@@ -56,6 +57,7 @@ documents = Table(
     Column("first_seen", String(25)),
     Column("extractor", String(16), nullable=False),
     Column("current", Boolean, nullable=False, default=False),  # the version in effect today
+    Column("version", Boolean, nullable=False, default=False),  # its date's chosen file
     Column("tokens", Text, nullable=False, default=""),  # code-shaped tokens in the text
 )  # fmt: skip
 

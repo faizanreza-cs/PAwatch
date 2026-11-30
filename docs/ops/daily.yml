@@ -1,0 +1,40 @@
+# The private ops repo's daily job (.github/workflows/daily.yml there). It installs PAwatch from
+# the public repo at a pinned commit, restores yesterday's archive, downloads new versions of
+# every list in sources/payers.yaml, builds the database, emails each customer the changes to
+# their codes, and keeps the archive for tomorrow.
+name: Daily
+on:
+  schedule: [{cron: "17 11 * * *"}]   # every morning, 11:17 UTC
+  workflow_dispatch: {}
+permissions: {contents: read, actions: read}
+concurrency: {group: daily, cancel-in-progress: false}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PAWATCH_DATABASE_URL: ${{ secrets.PAWATCH_DATABASE_URL }}
+      PAWATCH_BASE_URL: ${{ secrets.PAWATCH_BASE_URL }}
+      PAWATCH_EMAIL_FROM: ${{ secrets.PAWATCH_EMAIL_FROM }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      PAWATCH_COMMIT: "<commit sha of faizanreza-cs/PAwatch to run>"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: {version: "0.11.32"}
+      - name: Install PAwatch
+        run: |
+          git clone https://github.com/faizanreza-cs/PAwatch engine
+          git -C engine checkout "$PAWATCH_COMMIT"
+          cd engine && uv sync --locked --extra postgres --no-dev
+      - name: Restore the archive
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          run=$(gh run list --workflow daily.yml --status success --limit 1 --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$run" ]; then gh run download "$run" -n archive -D data/archive || echo "no archive yet"; fi
+      - name: Download, build, send
+        run: |
+          engine/.venv/bin/pawatch sync --sources sources/payers.yaml --archive data/archive
+          engine/.venv/bin/pawatch digest
+      - uses: actions/upload-artifact@v4
+        with: {name: archive, path: data/archive, retention-days: 90}

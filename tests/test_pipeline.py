@@ -13,7 +13,8 @@ from pawatch.pipeline import build
 from pawatch.synth import corpus
 
 
-def test_build_from_an_archive(tmp_path):
+def build_archive(tmp_path):
+    """The synthetic corpus as a downloaded archive, built into a fresh database; its URL."""
     syn = tmp_path / "syn"
     key = corpus.build(syn, seed=7)
     archive = tmp_path / "archive"
@@ -51,8 +52,16 @@ def test_build_from_an_archive(tmp_path):
     sources = tmp_path / "sources.yaml"
     sources.write_text(json.dumps(entries))  # JSON is YAML
     url = f"sqlite:///{tmp_path / 'db.sqlite'}"
+    build(sources, archive, url, today=date(2026, 11, 30))
+    return url
+
+
+def test_build_from_an_archive(tmp_path):
+    url = build_archive(tmp_path)
+    key = json.loads((tmp_path / "syn" / "truth.json").read_text())
+    sources, archive = tmp_path / "sources.yaml", tmp_path / "archive"
     out = build(sources, archive, url, today=date(2026, 11, 30))
-    assert all(v["extracted_now"] == 2 for v in out.values())
+    assert all(v["extracted_now"] == 0 for v in out.values())  # read back, not again
     want = {
         (corpus.slug(c["plan"]), kind, code)
         for c in key["changes"]

@@ -332,6 +332,9 @@ def _clean_category(text: str) -> tuple[str, str]:
     """The service name and its plan exclusions ("Cardiovascular Plan exclusions: Erickson"),
     without the item number ("17. Gender affirmation surgery")."""
     text = _NUMBERED.sub("", text.strip())
+    # "Spinal procedures (continued):", "Radiation therapy (cont.)", "Keytruda **"
+    text = re.sub(r"\((continued|cont\.?)\)", " ", text, flags=re.I)
+    text = re.sub(r"\s[*†‡§^+#]+(?=\s|$)", " ", text).strip().rstrip(":").strip()
     if "•" in text:  # "Transplant of tissue or organs •Organ or tissue transplant..."
         text = text.split("•", 1)[0]
     m = _EXCLUSIONS.search(text)

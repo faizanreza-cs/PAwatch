@@ -1,5 +1,5 @@
-"""Command line: ``pawatch sync | build | extract | inspect | audit | changes | corpus |
-evaluate``."""
+"""Command line: ``pawatch sync | build | digest | serve | extract | inspect | audit | changes |
+corpus | evaluate``."""
 
 from __future__ import annotations
 
@@ -43,6 +43,11 @@ def main(argv: list[str] | None = None) -> int:
     bd = sub.add_parser("build", help="extract new versions into the database, find changes")
     bd.add_argument("--sources", default="sources/example.yaml")
     bd.add_argument("--archive", default="data/archive")
+    dg = sub.add_parser("digest", help="email each account the changes to its codes, once")
+    dg.add_argument("--dry", action="store_true", help="count what would be sent; send nothing")
+    sv = sub.add_parser("serve", help="run the web app")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--host", default="127.0.0.1")
     c = sub.add_parser("corpus", help="generate the synthetic lists and their answer key")
     c.add_argument("--out", default="data/synthetic")
     c.add_argument("--seed", type=int, default=7)
@@ -109,6 +114,18 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {r.list_id:<18} {r.status:<13} {r.effective_hint or '':<10} "
                       f"{(r.label or r.url)[:70]} {r.detail}")  # fmt: skip
         print(json.dumps(build(Path(args.sources), Path(args.archive)), indent=1))
+        return 0
+    if args.cmd == "digest":
+        from pawatch import db
+        from pawatch.web import digest
+
+        with db.engine().begin() as conn:
+            print(json.dumps(digest.run(conn, dry=args.dry)))
+        return 0
+    if args.cmd == "serve":
+        import uvicorn
+
+        uvicorn.run("pawatch.web.app:app", host=args.host, port=args.port)
         return 0
     if args.cmd == "corpus":
         from pawatch.synth import corpus

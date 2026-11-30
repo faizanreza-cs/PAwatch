@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ lst.payer }} {{ lst.product }}{% endblock %}
+{% block main %}
+<p class="eyebrow">{{ lst.name }}</p>
+<h1>{{ lst.payer }}: {{ lst.title }}</h1>
+<p class="muted">Source: <a href="{{ lst.source }}" target="_blank" rel="noopener">{{ lst.source[:80] }}</a></p>
+<h2>Versions</h2>
+<table class="grid">
+<thead><tr><th>Effective</th><th>Codes</th><th>Rows</th><th>Waiting for review</th><th>File</th></tr></thead>
+<tbody>{% for d in docs %}
+<tr><td data-label="Effective">{{ d.effective }}{% if d.current %} <span class="tag ok">in effect</span>{% endif %}</td><td data-label="Codes">{{ "{:,}".format(d.distinct_codes) }}</td><td data-label="Rows">{{ "{:,}".format(d.rows) }}</td><td data-label="Waiting for review">{{ d.review }}</td>
+<td data-label="File"><a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.label or d.title }}</a></td></tr>
+{% endfor %}</tbody></table>
+<h2>Changes</h2>
+{% include "_changes.html" %}
+{% endblock %}

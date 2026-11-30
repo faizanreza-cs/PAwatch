@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Pricing{% endblock %}
+{% block main %}
+<h1>Pricing</h1>
+<p class="lede">Every plan has every list and every change. Plans differ in how many codes you watch, and the API.</p>
+<ul class="plans">
+  <li><h2>Free</h2><p class="price">{{ plans.free[3] }}</p><ul><li>Look up any code</li><li>Watch {{ plans.free[0] }} codes</li><li>Email when they change</li></ul><a class="pill" href="/signin">Start</a></li>
+  <li class="best"><h2>Practice</h2><p class="price">{{ plans.practice[3] }}</p><ul><li>Watch up to {{ plans.practice[0] }} codes</li><li>Change feed and CSV export</li><li>{{ plans.practice[2] }} API key</li></ul><a class="pill" href="/app/account">Choose</a></li>
+  <li><h2>Agency</h2><p class="price">{{ plans.agency[3] }}</p><ul><li>For billing companies: up to {{ plans.agency[0] }} codes per list</li><li>{{ plans.agency[2] }} API keys</li><li>Priority onboarding of the payers your clients use</li></ul><a class="pill" href="/app/account">Choose</a></li>
+</ul>
+<p class="muted">Need a payer that isn't tracked yet? Email <a href="mailto:{{ contact }}">{{ contact }}</a>.</p>
+{% endblock %}

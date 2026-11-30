@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}PAwatch{% endblock %} · PAwatch</title>
+<meta name="description" content="Which of your codes need prior authorization at each health plan, and the day that changes, with the page that proves it.">
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="/"><img src="/static/mark.svg" alt="" width="26" height="26"> PAwatch</a>
+  <nav>
+    <a href="/lists">Lists</a>
+    <a href="/pricing">Pricing</a>
+    {% if account %}
+      <a href="/app">My codes</a>
+      <a href="/app/account">Account</a>
+      <form method="post" action="/signout" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Sign out</button></form>
+    {% else %}
+      <a class="pill" href="/signin">Sign in</a>
+    {% endif %}
+  </nav>
+</header>
+<main id="main">
+{% block main %}{% endblock %}
+</main>
+<footer class="foot">
+  <p>PAwatch reads payers' public prior authorization lists and shows what each one says, with the page it says it on. It isn't coverage advice, and it isn't affiliated with any payer: check the payer's document before you submit.</p>
+  <p>CPT® is a registered trademark of the American Medical Association. PAwatch shows codes as payers publish them and no CPT descriptors. Questions: <a href="mailto:{{ contact }}">{{ contact }}</a></p>
+</footer>
+</body>
+</html>

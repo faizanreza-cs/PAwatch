@@ -14,3 +14,14 @@ jobs:
       - run: make lint
       - run: make test
       - run: make eval
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t pawatch .
+      - name: Smoke test
+        run: |
+          docker run -d --name app -p 8000:8000 -e PAWATCH_DATABASE_URL=sqlite:////tmp/p.sqlite pawatch
+          for i in $(seq 1 30); do curl -sf localhost:8000/healthz && break; sleep 1; done
+          curl -sf localhost:8000/ | grep -q "prior authorization"
+          docker logs app | tail -5

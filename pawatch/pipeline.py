@@ -74,7 +74,8 @@ def build(sources: Path, archive: Path, url: str | None = None,
         for list_id, e in entries.items():
             conn.execute(delete(db.lists).where(db.lists.c.list_id == list_id))
             conn.execute(db.lists.insert().values(
-                list_id=list_id, payer=e["payer"], product=e["product"], title=e["title"],
+                list_id=list_id, payer=e["payer"],
+                    name=e.get("name") or e["product"], product=e["product"], title=e["title"],
                 source=e.get("page") or e.get("url")))  # fmt: skip
         for list_id, found in files.items():
             if list_id not in entries:
@@ -117,8 +118,17 @@ def build(sources: Path, archive: Path, url: str | None = None,
             versions = sorted(by_date.values(), key=lambda d: d.effective or "")
             in_effect = [d for d in versions if (d.effective or "") <= today.isoformat()]
             current = (in_effect or versions[:1])[-1] if versions else None
-            conn.execute(db.documents.update().where(db.documents.c.list_id == list_id)
-                         .values(current=False))  # fmt: skip
+            conn.execute(
+                db.documents.update()
+                .where(db.documents.c.list_id == list_id)
+                .values(current=False, version=False)
+            )
+            if versions:
+                conn.execute(
+                    db.documents.update()
+                    .where(db.documents.c.doc_id.in_([d.doc_id for d in versions]))
+                    .values(version=True)
+                )  # fmt: skip
             if current is not None:
                 conn.execute(db.documents.update().where(
                     db.documents.c.doc_id == current.doc_id).values(current=True))  # fmt: skip

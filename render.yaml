@@ -1,0 +1,31 @@
+# Render Blueprint for the PAwatch web app (Dashboard > New > Blueprint, pick this repo).
+# The database is Neon Postgres (or any Postgres); the daily download, build and digest run
+# in GitHub Actions in the private ops repo (docs/DEPLOY.md).
+services:
+  - type: web
+    name: pawatch
+    runtime: docker
+    plan: starter          # "free" works too, but it sleeps when idle
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PAWATCH_ENV
+        value: production
+      - key: PAWATCH_SECRET
+        generateValue: true
+      - key: PAWATCH_DATABASE_URL
+        sync: false
+      - key: PAWATCH_BASE_URL
+        sync: false
+      - key: PAWATCH_EMAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_LINK_PRACTICE
+        sync: false
+      - key: STRIPE_LINK_AGENCY
+        sync: false
+      - key: STRIPE_PORTAL_URL
+        sync: false

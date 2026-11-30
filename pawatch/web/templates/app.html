@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}My codes{% endblock %}
+{% block main %}
+<h1>My codes</h1>
+<form method="post" action="/app/watchlist" class="watch">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="codes">Codes and ranges you bill (up to {{ limit }} on your plan): one per line, or separated by commas</label>
+  <textarea id="codes" name="codes" rows="6">{{ wl.codes if wl else '' }}</textarea>
+  <fieldset><legend>Plans (none ticked: all of them)</legend>
+  {% for x in lists %}<label class="check"><input type="checkbox" name="lists" value="{{ x.list_id }}" {{ 'checked' if x.list_id in chosen }}> {{ x.payer }} {{ x.name }}</label>{% endfor %}
+  </fieldset>
+  <button>Save</button>
+</form>
+{% if codes %}
+<h2>Changes to your codes</h2>
+<p><a href="/app/changes.csv">Download as CSV</a></p>
+{% include "_changes.html" %}
+<h2>What each plan requires now</h2>
+<table class="grid">
+<thead><tr><th>Code</th><th>Plan</th><th>Requirement</th><th>Service</th><th>Source</th></tr></thead>
+<tbody>{% for x in rows %}
+<tr><td data-label="Code" class="code">{{ x.code }}{% if x.code_end %}-{{ x.code_end }}{% endif %}</td><td data-label="Plan">{{ x.payer }}<br><span class="muted">{{ x.name }}</span></td>
+<td data-label="Requirement"><span class="tag {{ x.requirement }}">{{ x.requirement.replace('_', ' ') }}</span>{% if x.vendor %} <span class="tag vendor">{{ x.vendor }}</span>{% endif %}</td>
+<td data-label="Service" class="svc">{{ x.category }}</td><td data-label="Source"><a href="{{ x.url }}#page={{ x.page }}" target="_blank" rel="noopener">{{ x.effective }}, page {{ x.page }}</a></td></tr>
+{% else %}<tr><td colspan="5" class="muted">None of your codes is on a tracked list right now.</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+{% endblock %}

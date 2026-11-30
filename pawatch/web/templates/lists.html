@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Lists{% endblock %}
+{% block main %}
+<h1>Lists tracked</h1>
+<table class="grid">
+<thead><tr><th>Plan</th><th>List</th><th>In effect</th><th>Next</th><th>Codes</th></tr></thead>
+<tbody>
+{% for x in lists %}
+<tr><td data-label="Plan"><a href="/lists/{{ x.list_id }}">{{ x.payer }}</a><br><span class="muted">{{ x.name }}</span></td>
+<td data-label="List">{{ x.title }}</td>
+<td data-label="In effect">{% if x.current %}<a href="{{ x.current.url }}" target="_blank" rel="noopener">{{ x.current.effective }}</a>{% endif %}</td>
+<td data-label="Next">{% if x.upcoming %}<a href="{{ x.upcoming.url }}" target="_blank" rel="noopener">{{ x.upcoming.effective }}</a>{% else %}<span class="muted">-</span>{% endif %}</td>
+<td data-label="Codes">{% if x.current %}{{ "{:,}".format(x.current.distinct_codes) }}{% endif %}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endblock %}
