@@ -100,7 +100,9 @@ def _document(conn: Any, archive: Path, list_id: str, f: dict[str, Any],
     if have and have["extractor"] == key:
         return _from_db(conn, dict(have)), False
     d = extract_document(archive / "files" / f["file"], doc_id)
-    if d.effective is None and f.get("effective_hint"):
+    # the link's date ("Effective 04/01/2026 - 05/31/2026") wins over a revision date
+    # ("Effective 1/1/2026, Revised 1/28/2026" on every revision of the year's list)
+    if f.get("effective_hint") and (d.effective is None or d.effective_source == "updated"):
         d.effective, d.effective_source = f["effective_hint"], "link"
         check_starts(d)
     conn.execute(delete(db.requirements).where(db.requirements.c.doc_id == doc_id))

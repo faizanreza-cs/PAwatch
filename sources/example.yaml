@@ -113,3 +113,12 @@
   page: https://www.bcbstx.com/provider/claims/claims-eligibility/um/pri-aso
   match: pa-codes-fully-insured-certain-aso-\d{8}-tx
   max: 1
+
+- list_id: bcbstx-medicaid
+  payer: Blue Cross and Blue Shield of Texas (HCSC)
+  product: Medicaid and CHIP (STAR, CHIP, STAR Kids), Texas
+  name: Medicaid and CHIP, Texas
+  title: Medicaid and CHIP prior authorization procedure code list, Texas
+  page: https://www.bcbstx.com/provider-medicaid/claims-and-eligibility/um
+  match: prior-auth-proc-code-grid-\d{8}
+  max: 5

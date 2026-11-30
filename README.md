@@ -21,7 +21,7 @@ before it takes effect.
 
 ## What it found
 
-From the lists six payers published by 30 November 2026 (24 versions of 11 lists):
+From the lists six payers published by 30 November 2026 (29 versions of 12 lists):
 
 | List | Versions read | Codes in the latest | Changes found |
 |---|---|---|---|
@@ -35,21 +35,22 @@ From the lists six payers published by 30 November 2026 (24 versions of 11 lists
 | Wellcare (Centene) Medicare Advantage, Texas | as of 31 Dec 2025 (annual CMS list) | 12,055 | (one version so far) |
 | Ambetter (Centene) Marketplace, Texas | as of 31 Dec 2025 (annual CMS list) | 3,897 | (one version so far) |
 | Blue Cross and Blue Shield of Texas (HCSC) Medicare Advantage | 1 Jan, 1 Apr, 1 Jul, 1 Aug, 1 Oct, **21 Dec 2026** | 1,601 | 1,528 added and 975 removed over the year (1,001 added on 1 Aug); **187 to be added and 438 removed on 21 Dec 2026**; 4 no longer marked as eviCore's from 1 Oct |
+| Blue Cross and Blue Shield of Texas (HCSC) Medicaid and CHIP (STAR, CHIP, STAR Kids) | 1 Jan, 1 Apr, 1 Jun, 1 Aug, 1 Nov 2026 | 507 | 17 added on 1 Apr (8 of them sleep studies) and 379 removed, 862 codes down to 500; 9 added and 2 removed since |
 | Blue Cross and Blue Shield of Texas (HCSC) commercial (fully insured and certain ASO) | effective 1 Jan 2026, updated Oct 2026 | 604 (609 from 1 Jan 2027) | 38 added and 2 removed on 1 Apr, 1 Jul and 1 Oct 2026, the dates in its Updates column; **5 to be added on 1 Jan 2027** |
 
 - **Accuracy, checked by eye:** 60 rows drawn at random from each list's latest version were
-  checked against their page. All 660 have the right code, service and requirement (prior
+  checked against their page. All 720 have the right code, service and requirement (prior
   authorization, notification or site-of-service review); Cigna's and Blue Cross's also have the
   right dates, and Cigna's the right plan marks. Notes reach the codes they are about:
   Humana's "Augmentative and alternative communication devices – Notification Required" applies
   to those devices, not to the rest of the DME row, and UnitedHealthcare's "\*SOS applies" to the
   codes printed with "\*", even when the note is on the next page. In 4 rows of Humana's drug
   list the drug name picks up a word from the row below.
-- **Changes, checked twice:** of the 4,494 codes added or removed, 4,491 are confirmed by a
+- **Changes, checked twice:** of the 4,901 codes added or removed, 4,896 are confirmed by a
   second test, independent of how the tables were read: an added code appears nowhere in the
   earlier version's text, and a removed one nowhere in the later one's, unless the list prints a
-  date that says why (Cigna and Blue Cross date their rows). The other 3 wait for review (the
-  code is still mentioned in the later list, or its earlier row was in review). Cigna's 6 past
+  date that says why (Cigna and Blue Cross date their rows). The other 5 wait for review (the
+  code is still mentioned in the later list, or its row is in review). Cigna's 6 past
   removals all appear in its own list of removed codes, with the dates shown. The other 17
   changes (a code that moved to another group of its row, is newly listed under a second
   service, or newly or no longer marked for a vendor) were checked by eye in both versions.
@@ -62,7 +63,8 @@ From the lists six payers published by 30 November 2026 (24 versions of 11 lists
   The lists also differ from the logs on their own: the October list leaves out 44 codes the
   August list printed (39 of them are back on 21 December), and the December list drops 57 codes
   its log doesn't mention, most of them biosimilars (Q5116 to Q5159). PAwatch reports each list
-  as printed.
+  as printed. Its Medicaid summary of 2026 changes agrees with PAwatch on all 26 codes added and
+  381 of the 382 removed; the other (E0783) is still printed in every later list.
 - **Speed:** a run that finds nothing new rebuilds everything from the database in under a
   second; reading a new 30 to 150-page list takes 3 to 13 seconds.
 - **Not covered:**
@@ -74,6 +76,9 @@ From the lists six payers published by 30 November 2026 (24 versions of 11 lists
     31 December 2025).
   - Molina: its site answers PAwatch's requests with an error page, and its robots.txt
     disallows the folder its PDFs are in.
+  - Texas Medicaid fee-for-service: the state's PA requirements are spread through its provider
+    manual's handbooks and an online fee lookup, with no list to read. Most Texas Medicaid
+    members are in managed care, whose plans post lists (Blue Cross's is read).
 
 ## How a list becomes rows
 
