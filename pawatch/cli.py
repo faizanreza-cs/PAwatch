@@ -18,6 +18,20 @@ def _pages(spec: str) -> list[int]:
     return out
 
 
+def _tell_owner(problems: list[str]) -> None:
+    """Email the owner (``PAWATCH_OWNER_EMAIL``) what failed or was held in this run."""
+    import os
+
+    to = os.environ.get("PAWATCH_OWNER_EMAIL", "").strip()
+    if not to:
+        return
+    from pawatch.web import mail
+
+    text = ("The daily run found something to check. Nothing held reaches customers until you "
+            "release it (pawatch release DOC_ID).\n\n" + "\n".join(problems))  # fmt: skip
+    mail.send(to, f"PAwatch: {len(problems)} list(s) to check", text)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="pawatch", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -43,6 +57,14 @@ def main(argv: list[str] | None = None) -> int:
     bd = sub.add_parser("build", help="extract new versions into the database, find changes")
     bd.add_argument("--sources", default="sources/example.yaml")
     bd.add_argument("--archive", default="data/archive")
+    rl = sub.add_parser("release", help="release a held file, after checking it by eye")
+    rl.add_argument("doc_id")
+    rl.add_argument("--note", default="", help="what was checked")
+    sub.add_parser("holds", help="files held from customers, waiting for the owner")
+    ck = sub.add_parser("check", help="re-read the archive and compare with a saved snapshot")
+    ck.add_argument("--archive", default="data/archive")
+    ck.add_argument("--snapshot", default="data/snapshot")
+    ck.add_argument("--save", action="store_true", help="save this reading as the snapshot")
     dg = sub.add_parser("digest", help="email each account the changes to its codes, once")
     dg.add_argument("--dry", action="store_true", help="count what would be sent; send nothing")
     sv = sub.add_parser("serve", help="run the web app")
@@ -105,16 +127,42 @@ def main(argv: list[str] | None = None) -> int:
                 w.writerows(rows)
         return 0
     if args.cmd in ("sync", "build"):
+        from pawatch import db, guard
         from pawatch.pipeline import build
 
+        run = guard.now()
+        fetched = []
         if args.cmd == "sync":
             from pawatch.fetch import fetch
 
-            for r in fetch(Path(args.sources), Path(args.archive), args.only):
+            fetched = fetch(Path(args.sources), Path(args.archive), args.only)
+            for r in fetched:
                 print(f"  {r.list_id:<18} {r.status:<13} {r.effective_hint or '':<10} "
                       f"{(r.label or r.url)[:70]} {r.detail}")  # fmt: skip
-        print(json.dumps(build(Path(args.sources), Path(args.archive)), indent=1))
+        summary = build(Path(args.sources), Path(args.archive))
+        with db.engine().begin() as conn:
+            problems = guard.record_run(conn, summary, fetched, run)
+        print(json.dumps(summary, indent=1))
+        if problems:
+            print("PROBLEMS:\n  " + "\n  ".join(problems))
+            _tell_owner(problems)
         return 0
+    if args.cmd in ("release", "holds"):
+        from pawatch import db, guard
+
+        with db.engine().begin() as conn:
+            if args.cmd == "release":
+                done = guard.release(conn, args.doc_id, args.note)
+                print("released: a version from the next build" if done else "no such file")
+                return 0 if done else 1
+            for h in guard.holds(conn):
+                print(f"{h['doc_id']:<40} {h['checked']}  {h['reason']}")
+        return 0
+    if args.cmd == "check":
+        from pawatch.check import check
+
+        diffs = check(Path(args.archive), Path(args.snapshot), save=args.save)
+        return 1 if diffs else 0
     if args.cmd == "digest":
         from pawatch import db
         from pawatch.web import digest

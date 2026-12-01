@@ -141,10 +141,12 @@ def _routes(app: FastAPI) -> None:
             lst = next((x for x in queries.lists(conn) if x["list_id"] == list_id), None)
             if lst is None:
                 raise HTTPException(404, "No such list.")
+            held = select(db.checks.c.doc_id).where(
+                db.checks.c.held, db.checks.c.released.is_(None))  # fmt: skip
             docs = (
                 conn.execute(
                     select(db.documents)
-                    .where(db.documents.c.list_id == list_id)
+                    .where(db.documents.c.list_id == list_id, db.documents.c.doc_id.not_in(held))
                     .order_by(db.documents.c.effective.desc())
                 )
                 .mappings()
@@ -156,6 +158,24 @@ def _routes(app: FastAPI) -> None:
     @app.get("/pricing", response_class=HTMLResponse)
     def pricing(request: Request) -> HTMLResponse:
         return page(request, "pricing.html")
+
+    @app.get("/status", response_class=HTMLResponse)
+    def status(request: Request) -> HTMLResponse:
+        """Every daily run, per list: the record that the service runs and what it found."""
+        with db.engine().connect() as conn:
+            last = select(db.runs.c.run).distinct().order_by(db.runs.c.run.desc()).limit(14)
+            runs = [r for (r,) in conn.execute(last)]
+            cells: dict[tuple[str, str], dict[str, Any]] = {}
+            if runs:
+                q = select(db.runs).where(db.runs.c.run.in_(runs))
+                for r in conn.execute(q).mappings():
+                    cells[(r["list_id"], r["run"])] = dict(r)
+            lst = conn.execute(select(db.lists).order_by(db.lists.c.payer)).mappings().all()
+            held = conn.execute(select(db.checks.c.list_id, func.count()).where(
+                db.checks.c.held, db.checks.c.released.is_(None)).group_by(
+                db.checks.c.list_id)).all()  # fmt: skip
+        return page(request, "status.html", runs=runs, lists=lst, cells=cells,
+                    held=dict(held), last=runs[0] if runs else None)  # fmt: skip
 
     # ------------------------------------------------------------------ sign-in
     @app.get("/signin", response_class=HTMLResponse)

@@ -27,8 +27,34 @@ Create a private repo (e.g. `PAwatch-ops`) with:
 
 Add these repository secrets (Settings > Secrets and variables > Actions):
 `PAWATCH_DATABASE_URL`, `PAWATCH_BASE_URL` (the app's address), `PAWATCH_EMAIL_FROM`,
-`RESEND_API_KEY`. Run the workflow once by hand (Actions > Daily > Run workflow); it fills the
-database.
+`RESEND_API_KEY`, and `PAWATCH_OWNER_EMAIL` (you: told when a list fails or is held). Run the
+workflow once by hand (Actions > Daily > Run workflow); it fills the database. The files of each
+list's first run are its baseline, so audit a new list before its first run.
+
+### When a run holds a file
+
+Each new file is checked once, against the last version customers saw. One that reads no codes,
+has more than 2% of its rows in doubt, or changes more than 30% of the list with no dates printed
+that explain it, is held: stored, but nobody is alerted. You get an email. Check the file against
+the payer's page (`pawatch inspect` and `pawatch audit` show how it was read), then:
+
+```
+pawatch holds                      # what is held, and why
+pawatch release DOC_ID --note "checked 20 rows against the PDF"
+```
+
+It becomes a version, with its changes and alerts, at the next run. Every run, per list, is on
+`https://<your app>/status`.
+
+### Before moving `PAWATCH_COMMIT` to a newer engine
+
+Re-read the archive with the new engine and compare with the last reading; any file that reads
+differently is printed and the command fails:
+
+```
+pawatch check --archive data/archive --snapshot data/snapshot          # compare
+pawatch check --archive data/archive --snapshot data/snapshot --save   # after reviewing
+```
 
 ## 3. Email (Resend)
 

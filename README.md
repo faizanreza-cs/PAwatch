@@ -126,6 +126,11 @@ From the lists six payers published by 30 November 2026 (29 versions of 12 lists
   the longest matching rule wins; one request per second per host; a User-Agent that names the
   project), keep every file by content, read only what's new, compare, and email each customer
   the changes to their codes, once.
+- **No false alerts from a misread list:** each new file is checked against the last version
+  customers saw. One that reads no codes, has more than 2% of its rows in doubt, or changes
+  more than 30% of the list with no dates printed that explain it is held until checked by eye.
+  Replayed over the 29 versions read so far, it holds 2, both real mass removals (Blue Cross
+  Medicaid on 1 April, UnitedHealthcare commercial on 1 November). Every run is on `/status`.
 - **The web app:** look up any code across every plan, now and in the next list; a watchlist of
   your codes and ranges, the changes to them (upcoming first), a CSV export. Sign-in is an
   emailed link that works once for 15 minutes; no passwords.

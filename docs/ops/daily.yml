@@ -17,6 +17,7 @@ jobs:
       PAWATCH_BASE_URL: ${{ secrets.PAWATCH_BASE_URL }}
       PAWATCH_EMAIL_FROM: ${{ secrets.PAWATCH_EMAIL_FROM }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      PAWATCH_OWNER_EMAIL: ${{ secrets.PAWATCH_OWNER_EMAIL }}   # told when a list fails or is held
       PAWATCH_COMMIT: "<commit sha of faizanreza-cs/PAwatch to run>"
     steps:
       - uses: actions/checkout@v4

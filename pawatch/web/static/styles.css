@@ -82,3 +82,9 @@ label.check { display: inline-flex; gap: 6px; align-items: center; font-weight: 
   .grid tr.up { background: var(--gold-soft); }
   .grid tr.up td { background: none; }
 }
+/* status page: one cell per list per run */
+.run { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--panel); color: var(--muted); }
+.run.new { background: var(--accent-soft); color: var(--accent); }
+.run.held { background: var(--gold-soft); color: var(--gold); }
+.run.failed { background: #fde8e8; color: #a11d1d; }
+@media (prefers-color-scheme: dark) { .run.failed { background: #3a1010; color: #ff9b9b; } }

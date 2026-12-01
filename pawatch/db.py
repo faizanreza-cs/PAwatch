@@ -151,6 +151,28 @@ alert_log = Table(
     UniqueConstraint("account_id", "change_key"),
 )  # fmt: skip
 
+checks = Table(
+    "checks", metadata,  # each file's first check: one that looks broken is held from customers
+    Column("doc_id", String(120), primary_key=True),
+    Column("list_id", String(80), nullable=False, index=True),
+    Column("checked", String(25), nullable=False),
+    Column("held", Boolean, nullable=False),
+    Column("reason", Text, nullable=False, default=""),  # why it's held ("baseline": first run)
+    Column("released", String(25)),  # when the owner released it, after checking it by eye
+    Column("note", Text, nullable=False, default=""),
+)  # fmt: skip
+
+runs = Table(
+    "runs", metadata,  # each daily run, per list: what the status page shows
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("run", String(25), nullable=False, index=True),  # when the run started (UTC)
+    Column("list_id", String(80), nullable=False),
+    Column("status", String(12), nullable=False),  # ok | new | held | failed
+    Column("detail", Text, nullable=False, default=""),
+    Column("codes", Integer),  # codes in the version in effect
+    Column("changes", Integer),
+)  # fmt: skip
+
 stripe_events = Table(
     "stripe_events", metadata,  # webhook events handled, so a replay changes nothing
     Column("event_id", String(80), primary_key=True),

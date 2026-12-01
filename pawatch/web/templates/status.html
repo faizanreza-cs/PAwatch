@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Status{% endblock %}
+{% block main %}
+<h1>Status</h1>
+{% if last %}
+<p>Every morning PAwatch checks each payer's page for a new version of its list, reads it, and
+compares it with the last. Last run: <strong>{{ last[:16].replace("T", " ") }} UTC</strong>.
+A file that looks broken (no codes read, many rows in doubt, or a big change the list doesn't
+explain) is <strong>held</strong>: nobody is alerted until it has been checked by eye.</p>
+<table class="grid status">
+<thead><tr><th>List</th>{% for r in runs %}<th>{{ r[5:10] }}</th>{% endfor %}<th>Held</th></tr></thead>
+<tbody>
+{% for x in lists %}
+<tr><td data-label="List"><a href="/lists/{{ x.list_id }}">{{ x.payer }}</a><br><span class="muted">{{ x.name }}</span></td>
+{% for r in runs %}{% set c = cells.get((x.list_id, r)) %}
+<td data-label="{{ r[5:10] }}">{% if c %}<span class="run {{ c.status }}" title="{{ c.detail }}">{{ c.status }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>
+{% endfor %}
+<td data-label="Held">{{ held.get(x.list_id, 0) }}</td></tr>
+{% endfor %}
+</tbody></table>
+<p class="muted">ok: checked, no new version. new: a new version read and compared. held: waiting for a check by eye. failed: the payer's page or file couldn't be fetched.</p>
+{% else %}
+<p>No runs recorded yet.</p>
+{% endif %}
+{% endblock %}

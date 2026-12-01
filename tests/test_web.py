@@ -144,3 +144,17 @@ def test_digest_sends_each_change_once(client):
     with db.engine().begin() as conn:
         again = digest.run(conn, today=date(2026, 11, 30))
     assert again == {"accounts": 0, "changes": 0}
+
+
+def test_status_page_shows_each_run(client):
+    from pawatch import guard
+
+    with db.engine().begin() as conn:
+        guard.record_run(conn, {"northwind-health-plan": {"codes": 88, "changes": 4},
+                                "bluefield-care": {"codes": 75, "changes": 0,
+                                                   "held": [("x", "no codes read")]}},
+                         run="2026-12-01T11:10:00+00:00")  # fmt: skip
+    r = client.get("/status")
+    assert r.status_code == 200
+    assert "2026-12-01 11:10 UTC" in r.text
+    assert 'class="run held"' in r.text and 'class="run ok"' in r.text

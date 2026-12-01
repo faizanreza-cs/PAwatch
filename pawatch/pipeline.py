@@ -17,7 +17,7 @@ from typing import Any
 import yaml
 from sqlalchemy import delete, select
 
-from pawatch import db
+from pawatch import db, guard
 from pawatch.changes import code_text, history
 from pawatch.document import DocResult, Row, check_starts, extract_document
 from pawatch.fetch import read_ledger
@@ -162,13 +162,19 @@ def build(sources: Path, archive: Path, url: str | None = None,
             # one version per effective date: the file with more codes. A file with no codes
             # (a summary posted where the list was) isn't a version of the list.
             by_date: dict[str, DocResult] = {}
+            empty = []
             for d in docs:
                 if not any(r.code for r in d.rows):
+                    empty.append(d)
                     continue
                 k = d.effective or ""
                 if k not in by_date or len(d.rows) > len(by_date[k].rows):
                     by_date[k] = d
-            files_in_order = sorted(by_date.values(), key=lambda d: d.effective or "")
+            # a version that looks broken is held from customers until the owner releases it;
+            # a new file with no codes is reported (the list may have moved or changed layout)
+            passed, held, fresh = guard.screen(conn, list_id, [*by_date.values(), *empty])
+            files_in_order = sorted((d for d in passed if d not in empty),
+                                    key=lambda d: d.effective or "")  # fmt: skip
             # a list that dates its rows: each file as of each date it gives, until the next file
             versions = []
             conn.execute(
@@ -223,7 +229,10 @@ def build(sources: Path, archive: Path, url: str | None = None,
             summary[list_id] = {
                 "versions": [(d.effective, d.doc_id) for d in versions],
                 "current": current.doc_id if current else None,
+                "codes": len({code_text(r) for r in current.rows if r.code}) if current else 0,
                 "extracted_now": extracted,
+                "checked_now": fresh,
+                "held": held,
                 "changes": len(found_changes),
             }
     return summary
